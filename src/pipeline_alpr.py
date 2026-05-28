@@ -1,6 +1,7 @@
 import os
 import cv2
 import re
+import numpy as np
 import easyocr
 from ultralytics import YOLO
 
@@ -24,80 +25,161 @@ def clean_plate_text(text):
 
 def preprocess_plate_image(plate_img):
     """
-    Redimensiona a imagem para alta resolução sem destruir os canais de cores/gradientes
-    que o CRAFT detector (EasyOCR) utiliza para localizar e ler as fontes.
+    Aplica upscaling de alta qualidade e realce de contraste adaptativo (CLAHE) suave
+    para manter os gradientes originais das fontes sem gerar artefatos de ruído.
     """
     h, w = plate_img.shape[:2]
-    # Se a largura for muito pequena, faz um upscaling de alta qualidade
-    if w < 300:
-        scale = 300.0 / w
+    if h == 0 or w == 0:
+        return plate_img
+        
+    # 1. Upscaling se a placa for pequena
+    if w < 320:
+        scale = 320.0 / w
         plate_img = cv2.resize(plate_img, (0, 0), fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-    return plate_img
+        
+    # 2. Converte para LAB e aplica CLAHE suave na luminosidade (L)
+    lab = cv2.cvtColor(plate_img, cv2.COLOR_BGR2LAB)
+    l, a, b = cv2.split(lab)
+    
+    # clipLimit suave de 1.2 impede a criação de artefatos em números como 8 ou afinamento de 1
+    clahe = cv2.createCLAHE(clipLimit=1.2, tileGridSize=(8, 8))
+    cl = clahe.apply(l)
+    
+    limg = cv2.merge((cl, a, b))
+    enhanced = cv2.cvtColor(limg, cv2.COLOR_LAB2BGR)
+    
+    return enhanced
+
+def heuristic_correct_plate(text):
+    """
+    Corrige erros comuns do OCR com base nas regras sintáticas de placas brasileiras:
+    - Padrão Antigo: AAA-9999 (3 letras, 4 números)
+    - Padrão Mercosul Carro: AAA9A99 (3 letras, 1 número, 1 letra, 2 números)
+    - Padrão Mercosul Moto: AAA99A9 (3 letras, 2 números, 1 letra, 1 número)
+    """
+    text = re.sub(r'[^A-Z0-9]', '', text.upper())
+    if len(text) != 7:
+        return text  # Só aplica se tiver exatamente 7 caracteres
+        
+    LETTER_TO_DIGIT = {
+        'O': '0', 'I': '1', 'L': '1', 'Z': '2', 'S': '5', 'G': '6', 'B': '8', 'T': '7', 'J': '1', 'Q': '0', 'D': '0', 'Y': '9'
+    }
+    DIGIT_TO_LETTER = {
+        '0': 'O', '1': 'I', '2': 'Z', '5': 'S', '6': 'G', '8': 'B', '7': 'T', '9': 'Y'
+    }
+    
+    # 1. Avalia compatibilidade com os padrões para escolher o melhor
+    # L = Letra, D = Dígito
+    def score_pattern(t, pat):
+        score = 0
+        for char, expected in zip(t, pat):
+            is_digit = char.isdigit()
+            if expected == 'L' and not is_digit:
+                score += 1
+            elif expected == 'D' and is_digit:
+                score += 1
+        return score
+        
+    pat_antiga = ['L', 'L', 'L', 'D', 'D', 'D', 'D']
+    pat_mercosul_carro = ['L', 'L', 'L', 'D', 'L', 'D', 'D']
+    pat_mercosul_moto = ['L', 'L', 'L', 'D', 'D', 'L', 'D']
+    
+    scores = [
+        (score_pattern(text, pat_antiga), pat_antiga),
+        (score_pattern(text, pat_mercosul_carro), pat_mercosul_carro),
+        (score_pattern(text, pat_mercosul_moto), pat_mercosul_moto)
+    ]
+    
+    # Escolhe o padrão com maior pontuação
+    best_pat = max(scores, key=lambda x: x[0])[1]
+    
+    # 2. Reconstrói a string corrigindo as posições erradas
+    corrected = []
+    for idx, (char, expected) in enumerate(zip(text, best_pat)):
+        if expected == 'L' and char.isdigit():
+            corrected.append(DIGIT_TO_LETTER.get(char, char))
+        elif expected == 'D' and not char.isdigit():
+            corrected.append(LETTER_TO_DIGIT.get(char, char))
+        else:
+            corrected.append(char)
+            
+    return "".join(corrected)
 
 def run_alpr_on_image(image_path, yolo_model_path="models/production/license_plate_yolo.pt"):
     """
-    Executa o pipeline ALPR completo em uma imagem e retorna os metadados e imagens processadas.
-    Retorna: (img_resultado_bgr, lista_de_crops_bgr, lista_de_resultados_texto)
+    Executa o pipeline ALPR completo de duas etapas (Detector de Veículos -> Detector de Placas -> OCR)
+    em uma imagem e retorna os metadados e imagens processadas.
     """
-    # Se o modelo de produção não existir, tenta carregar o base pré-treinado yolov8n para não falhar a execução do painel
+    # 1. Carrega o modelo de veículos (YOLOv8 base treinado em COCO)
+    vehicle_model = YOLO("yolov8n.pt")
+    
+    # 2. Carrega o detector de placas customizado
     if not os.path.exists(yolo_model_path):
-        print(f"[ALPR] Modelo de produção {yolo_model_path} não encontrado. Utilizando modelo base pré-treinado yolov8n.pt...")
-        # Usa yolov8n pré-treinado em COCO (classe 50 é 'car', mas para fins de teste de bounding boxes, 
-        # se o usuário ainda não treinou, o YOLO base serve como placeholder ou podemos carregar um yolov8n.pt direto)
-        model = YOLO("yolov8n.pt")
+        print(f"[ALPR] Modelo de produção {yolo_model_path} não encontrado. Utilizando modelo base yolov8n.pt para placas...")
+        plate_model = YOLO("yolov8n.pt")
     else:
-        model = YOLO(yolo_model_path)
+        plate_model = YOLO(yolo_model_path)
         
     img = cv2.imread(image_path)
     if img is None:
         raise FileNotFoundError(f"Não foi possível carregar a imagem de: {image_path}")
         
-    results = model(img)
+    # Desenha na cópia para não alterar original
+    img_draw = img.copy()
     reader = get_ocr_reader()
     
     crops = []
     text_results = []
     
-    # Desenha na cópia da imagem para não alterar a original
-    img_draw = img.copy()
+    # Etapa 1: Detecta veículos na imagem
+    vehicle_results = vehicle_model(img, verbose=False)
+    vehicles = []
     
-    for idx, box in enumerate(results[0].boxes):
-        xyxy = box.xyxy[0].cpu().numpy().astype(int)
-        x1, y1, x2, y2 = xyxy
-        conf = float(box.conf[0])
-        
-        # Margem de segurança (padding)
+    if vehicle_results and vehicle_results[0].boxes:
+        for box in vehicle_results[0].boxes:
+            cls = int(box.cls[0])
+            conf = float(box.conf[0])
+            # Classes COCO: 2 (car), 3 (motorcycle), 5 (bus), 7 (truck)
+            if cls in [2, 3, 5, 7] and conf > 0.35:
+                xyxy = box.xyxy[0].cpu().numpy().astype(int)
+                vehicles.append(xyxy)
+                
+    # Função auxiliar para processar caixas de placas encontradas
+    def process_plate_box(x1, y1, x2, y2, plate_conf):
         h_img, w_img, _ = img.shape
-        pad = 4
-        x1_pad, y1_pad = max(0, x1 - pad), max(0, y1 - pad)
-        x2_pad, y2_pad = min(w_img, x2 + pad), min(h_img, y2 + pad)
+        
+        # Padding dinâmico proporcional calibrado (5% da chapa) para evitar cortar bordas sem puxar ruídos do para-choque
+        w_plate = x2 - x1
+        h_plate = y2 - y1
+        pad_x = int(w_plate * 0.05)
+        pad_y = int(h_plate * 0.05)
+        pad_x = max(5, min(pad_x, 15))
+        pad_y = max(4, min(pad_y, 10))
+        
+        x1_pad, y1_pad = max(0, x1 - pad_x), max(0, y1 - pad_y)
+        x2_pad, y2_pad = min(w_img, x2 + pad_x), min(h_img, y2 + pad_y)
         
         plate_crop = img[y1_pad:y2_pad, x1_pad:x2_pad]
         crops.append(plate_crop)
         
-        # Pré-processamento
+        # Pré-processamento (Upscaling + CLAHE + Nitidez)
         prep_plate = preprocess_plate_image(plate_crop)
         
         # OCR
         ocr_out = reader.readtext(prep_plate)
-        print(f"[OCR RAW] Leituras cruas do EasyOCR: {ocr_out}")
         full_text = ""
         ocr_conf = 0.0
         
         if ocr_out:
             valid_blocks = []
-            # Lista de substrings de ruído para correspondências parciais robustas (cobre typos como MERSUL, BRASIL, etc.)
             noise_subs = ["MER", "SUL", "SUR", "BRA", "ARG", "URU", "PAR", "VEN", "PR", "COSU"]
             
             for res in ocr_out:
-                box = res[0]
+                b = res[0]
                 text_block = res[1].upper().strip()
                 conf = float(res[2])
-                
-                # Limpa texto para contar apenas letras e números válidos
                 cleaned_block = clean_plate_text(text_block)
                 
-                # Ignora palavras de ruído por substring ou se o bloco for curto demais
                 is_noise = False
                 if len(cleaned_block) < 3:
                     is_noise = True
@@ -106,33 +188,26 @@ def run_alpr_on_image(image_path, yolo_model_path="models/production/license_pla
                         if sub in text_block:
                             is_noise = True
                             break
-                        
+                            
                 if not is_noise:
                     try:
-                        w_block = abs(box[1][0] - box[0][0])
-                        h_block = abs(box[2][1] - box[0][1])
+                        w_block = abs(b[1][0] - b[0][0])
+                        h_block = abs(b[2][1] - b[0][1])
                         area = w_block * h_block
                     except Exception:
                         area = 0
                         
-                    # Sistema de pontuação:
-                    # 1. Baseado na área da caixa de texto
                     score = area
-                    
-                    # 2. Bônus massivo se o bloco limpo tiver exatamente 7 ou 8 caracteres (padrão absoluto de placas brasileiras e Mercosul)
                     if len(cleaned_block) == 7 or len(cleaned_block) == 8:
                         score += 1000000
                         
                     valid_blocks.append((score, text_block, conf))
                     
             if valid_blocks:
-                # Ordena pela maior pontuação acumulada
                 valid_blocks.sort(key=lambda x: x[0], reverse=True)
                 full_text = valid_blocks[0][1]
                 ocr_conf = valid_blocks[0][2]
             else:
-                # Se não temos blocos que passaram no filtro restrito, tenta pegar o bloco individual 
-                # de maior confiança (excluindo os muito curtos), evitando concatená-los
                 candidates = []
                 for res in ocr_out:
                     tb = res[1].upper().strip()
@@ -143,24 +218,58 @@ def run_alpr_on_image(image_path, yolo_model_path="models/production/license_pla
                     candidates.sort(key=lambda x: x[0], reverse=True)
                     full_text = candidates[0][1]
                     ocr_conf = float(candidates[0][0])
-                else:
-                    # Se absolutamente nenhum bloco passar, deixa em branco
-                    full_text = ""
-                    ocr_conf = 0.0
-            
-        clean_text = clean_plate_text(full_text)
+                    
+        clean_text = heuristic_correct_plate(clean_plate_text(full_text))
         text_results.append({
             "box": [int(x1), int(y1), int(x2), int(y2)],
             "raw_text": full_text.strip(),
             "clean_text": clean_text,
-            "yolo_conf": conf,
+            "yolo_conf": plate_conf,
             "ocr_conf": ocr_conf
         })
         
-        # Desenha a caixa e o texto reconhecido
+        # Desenha a placa (verde)
         cv2.rectangle(img_draw, (x1, y1), (x2, y2), (0, 255, 0), 2)
-        cv2.putText(img_draw, clean_text, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
-        
+        cv2.rectangle(img_draw, (x1, y1 - 25), (x1 + len(clean_text)*14, y1), (0, 255, 0), -1)
+        cv2.putText(img_draw, clean_text, (x1 + 5, y1 - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 0, 0), 2, cv2.LINE_AA)
+
+    # Executa detecção
+    if vehicles:
+        print(f"[ALPR] Duas Etapas: Detectou {len(vehicles)} veículos. Buscando placas nos recortes...")
+        for vx1, vy1, vx2, vy2 in vehicles:
+            # Desenha retângulo azul para o veículo
+            cv2.rectangle(img_draw, (vx1, vy1), (vx2, vy2), (255, 120, 0), 2)
+            cv2.putText(img_draw, "VEICULO", (vx1 + 5, vy1 + 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 120, 0), 2, cv2.LINE_AA)
+            
+            # Recorta veículo
+            vehicle_crop = img[vy1:vy2, vx1:vx2]
+            if vehicle_crop.size == 0:
+                continue
+                
+            # Detecta placa no recorte do veículo
+            plate_results = plate_model(vehicle_crop, verbose=False)
+            if plate_results and plate_results[0].boxes:
+                for p_box in plate_results[0].boxes:
+                    px1, py1, px2, py2 = p_box.xyxy[0].cpu().numpy().astype(int)
+                    plate_conf = float(p_box.conf[0])
+                    
+                    # Converte coordenadas para absolutas da imagem original
+                    ax1 = vx1 + px1
+                    ay1 = vy1 + py1
+                    ax2 = vx1 + px2
+                    ay2 = vy1 + py2
+                    
+                    process_plate_box(ax1, ay1, ax2, ay2, plate_conf)
+    else:
+        # FALLBACK: Detecta placas na imagem completa caso nenhum veículo seja identificado
+        print("[ALPR] Duas Etapas: Nenhum veículo detectado de forma clara. Executando fallback na imagem inteira...")
+        plate_results = plate_model(img, verbose=False)
+        if plate_results and plate_results[0].boxes:
+            for p_box in plate_results[0].boxes:
+                x1, y1, x2, y2 = p_box.xyxy[0].cpu().numpy().astype(int)
+                plate_conf = float(p_box.conf[0])
+                process_plate_box(x1, y1, x2, y2, plate_conf)
+                
     return img_draw, crops, text_results
 
 def draw_synthetic_plate(text):

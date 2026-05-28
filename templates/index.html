@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ALPR Dashboard - Validação de Placas</title>
+    <title>Cérebro ALPR - Painel de Controle</title>
     <!-- Google Fonts: Outfit e Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,11 +18,21 @@
         <header class="app-header">
             <div class="logo-area">
                 <span class="pulse-dot"></span>
-                <h1>ALPR <span>Validation Suite</span></h1>
+                <h1>Cérebro ALPR <span>Painel de Controle</span></h1>
             </div>
-            <div class="status-badge" id="training-status">
-                <span class="badge-dot"></span>
-                <span class="badge-text">Conectando...</span>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <a href="/config" class="status-badge" style="text-decoration: none; color: var(--text-primary); border-color: var(--accent-blue); transition: all 0.3s ease; box-shadow: 0 0 10px rgba(59, 130, 246, 0.1);" onmouseover="this.style.boxShadow='0 0 20px rgba(59, 130, 246, 0.35)'; this.style.borderColor='var(--accent-blue)';" onmouseout="this.style.boxShadow='0 0 10px rgba(59, 130, 246, 0.1)';">
+                    <span class="badge-dot" style="background: var(--accent-blue);"></span>
+                    <span class="badge-text" style="font-weight: 600;">Configurar Treino ⚙️</span>
+                </a>
+                <a href="/historico" class="status-badge" style="text-decoration: none; color: var(--text-primary); border-color: var(--accent-purple); transition: all 0.3s ease; box-shadow: 0 0 10px rgba(139, 92, 246, 0.1);" onmouseover="this.style.boxShadow='var(--neon-shadow)'; this.style.borderColor='var(--accent-purple)';" onmouseout="this.style.boxShadow='0 0 10px rgba(139, 92, 246, 0.1)';">
+                    <span class="badge-dot" style="background: var(--accent-purple);"></span>
+                    <span class="badge-text" style="font-weight: 600;">Auditar Placas 🔍</span>
+                </a>
+                <div class="status-badge" id="training-status">
+                    <span class="badge-dot"></span>
+                    <span class="badge-text">Conectando...</span>
+                </div>
             </div>
         </header>
 
@@ -96,53 +106,185 @@
                 </div>
             </section>
 
-            <!-- Painel de Testes (Direita) -->
-            <section class="panel glassmorphism" id="playground-panel">
-                <h2 class="panel-title">Validador em Tempo Real</h2>
-                <p class="panel-subtitle">Envie uma foto de veículo para testar o detector YOLO e o extrator OCR.</p>
-
-                <!-- Dropzone de Upload -->
-                <div class="upload-zone" id="drop-zone">
-                    <input type="file" id="file-input" accept="image/*" hidden>
-                    <div class="upload-icon">📸</div>
-                    <p class="upload-prompt">Arraste uma imagem ou clique para selecionar</p>
-                    <p class="upload-sub">Suporta PNG, JPG, JPEG</p>
-                </div>
-
-                <!-- Painel de Resultados Interativos -->
-                <div class="results-viewer hidden" id="results-viewer">
-                    <div class="comparison-grid">
-                        <div class="view-box">
-                            <h4>Entrada Original</h4>
-                            <div class="img-frame">
-                                <img id="original-preview" src="#" alt="Original">
-                            </div>
+            <div class="dashboard-column" style="display: flex; flex-direction: column; gap: 24px;">
+                <!-- Painel de Testes Multimodal (Direita) -->
+                <section class="panel glassmorphism" id="playground-panel">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
+                        <div>
+                            <h2 class="panel-title" style="font-size: 22px;">Validador Multimodal</h2>
+                            <p class="panel-subtitle">Selecione o padrão de entrada para teste de inferência ALPR.</p>
                         </div>
-                        <div class="view-box">
-                            <h4>Resultado da Detecção</h4>
-                            <div class="img-frame highlighted">
-                                <img id="result-preview" src="#" alt="Resultado">
-                                <div class="loader-overlay hidden" id="prediction-loader">
-                                    <div class="spinner"></div>
-                                    <span>Rodando YOLO + EasyOCR...</span>
+                    </div>
+
+                    <!-- Abas de Navegação de Entrada -->
+                    <div class="tabs-navigation" style="display: flex; gap: 6px; margin: 12px 0 20px 0; background: rgba(0, 0, 0, 0.2); padding: 5px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.04);">
+                        <button class="tab-btn active" data-tab="tab-photo" style="flex: 1; background: var(--accent-blue); border: none; color: #fff; font-family: var(--font-heading); font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; transition: all 0.3s; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">📸 Fotos</button>
+                        <button class="tab-btn" data-tab="tab-video" style="flex: 1; background: none; border: none; color: var(--text-secondary); font-family: var(--font-heading); font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; transition: all 0.3s; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">🎥 Vídeo MP4</button>
+                        <button class="tab-btn" data-tab="tab-audio" style="flex: 1; background: none; border: none; color: var(--text-secondary); font-family: var(--font-heading); font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; transition: all 0.3s; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">🎙️ Áudio MP3</button>
+                        <button class="tab-btn" data-tab="tab-webrtc" style="flex: 1; background: none; border: none; color: var(--text-secondary); font-family: var(--font-heading); font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; transition: all 0.3s; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">📡 Câmera RTC</button>
+                    </div>
+
+                    <!-- CONTAINER 1: FOTOS -->
+                    <div class="tab-content-pane" id="tab-photo">
+                        <!-- Dropzone de Upload -->
+                        <div class="upload-zone" id="drop-zone" style="min-height: 180px;">
+                            <input type="file" id="file-input" accept="image/*" hidden>
+                            <div class="upload-icon">📸</div>
+                            <p class="upload-prompt">Arraste uma foto ou clique para selecionar</p>
+                            <p class="upload-sub">Suporta PNG, JPG, JPEG</p>
+                        </div>
+
+                        <!-- Painel de Resultados Interativos -->
+                        <div class="results-viewer hidden" id="results-viewer">
+                            <div class="comparison-grid">
+                                <div class="view-box">
+                                    <h4>Entrada Original</h4>
+                                    <div class="img-frame">
+                                        <img id="original-preview" src="#" alt="Original">
+                                    </div>
+                                </div>
+                                <div class="view-box">
+                                    <h4>Resultado da Detecção</h4>
+                                    <div class="img-frame highlighted">
+                                        <img id="result-preview" src="#" alt="Resultado">
+                                        <div class="loader-overlay hidden" id="prediction-loader">
+                                            <div class="spinner"></div>
+                                            <span>Rodando YOLO + EasyOCR...</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
+
+                            <!-- Crops e Leituras OCR -->
+                            <div class="ocr-section" style="margin-top: 20px;">
+                                <h3>Placas Identificadas</h3>
+                                <div class="plates-container" id="plates-container">
+                                    <!-- Inserido dinamicamente via JS -->
+                                </div>
+                            </div>
+
+                            <button class="btn btn-reset" id="btn-reset" style="margin-top: 16px;">Testar Outra Imagem</button>
                         </div>
                     </div>
 
-                    <!-- Crops e Leituras OCR -->
-                    <div class="ocr-section">
-                        <h3>Placas Identificadas</h3>
-                        <div class="plates-container" id="plates-container">
-                            <!-- Inserido dinamicamente via JS -->
+                    <!-- CONTAINER 2: VÍDEO (.MP4) -->
+                    <div class="tab-content-pane hidden" id="tab-video">
+                        <!-- Dropzone de Upload de Vídeo -->
+                        <div class="upload-zone" id="video-drop-zone" style="min-height: 180px;">
+                            <input type="file" id="video-file-input" accept="video/*" hidden>
+                            <div class="upload-icon">🎥</div>
+                            <p class="upload-prompt">Arraste um vídeo .MP4 ou clique para selecionar</p>
+                            <p class="upload-sub">Simula fluxo de monitoramento de rodovias (CCTV)</p>
+                        </div>
+
+                        <!-- Visualizador do Stream de Vídeo -->
+                        <div class="results-viewer hidden" id="video-viewer">
+                            <div class="view-box">
+                                <div class="img-frame highlighted" style="min-height: 380px; max-height: 480px; background: #000; position: relative;">
+                                    <img id="video-stream-view" src="#" alt="Vídeo Stream" style="width: 100%; height: 100%; object-fit: contain;">
+                                    <div class="loader-overlay" id="video-loader">
+                                        <div class="spinner"></div>
+                                        <span id="video-loader-text">Inicializando processador de vídeo...</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Crops e Leituras OCR do Vídeo -->
+                            <div class="ocr-section" style="margin-top: 24px;">
+                                <h3>Placas Identificadas na Transmissão (CCTV)</h3>
+                                <div class="plates-container" id="video-plates-container">
+                                    <div class="plate-card" style="justify-content: center; color: var(--text-secondary);">
+                                        Processando fluxo... Aguardando a primeira detecção de veículo.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button class="btn btn-reset" id="btn-video-reset" style="margin-top: 16px;">Parar Transmissão</button>
                         </div>
                     </div>
 
-                    <button class="btn btn-reset" id="btn-reset">Testar Outra Imagem</button>
-                </div>
-            </section>
+                    <!-- CONTAINER 3: ÁUDIO (.MP3) -->
+                    <div class="tab-content-pane hidden" id="tab-audio">
+                        <!-- Dropzone de Upload de Áudio -->
+                        <div class="upload-zone" id="audio-drop-zone" style="min-height: 180px;">
+                            <input type="file" id="audio-file-input" accept="audio/mp3,audio/wav,audio/*" hidden>
+                            <div class="upload-icon">🎙️</div>
+                            <p class="upload-prompt">Arraste uma nota de voz soletrada ou clique para selecionar</p>
+                            <p class="upload-sub">Suporta MP3, WAV (Ex: "Alfa Bravo Charlie Um Dois Três Quatro")</p>
+                        </div>
+
+                        <!-- Visualizador do Áudio Decodificado -->
+                        <div class="results-viewer hidden" id="audio-viewer">
+                            <div style="background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.15); padding: 16px; border-radius: 16px; margin-bottom: 20px;">
+                                <h4 style="color: var(--accent-purple); font-size: 13px; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Transcrição Realizada (Speech-to-Text):</h4>
+                                <p id="audio-transcription-text" style="color: #fff; font-size: 15px; font-style: italic; font-weight: 500;">"---"</p>
+                            </div>
+                            
+                            <div class="view-box">
+                                <h4>Placa Decodificada por Mapeamento Fonético</h4>
+                                <div class="plate-card" style="display: flex; gap: 20px; align-items: center; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 16px; margin-top: 10px;">
+                                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                                        <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Decodificação de Voz</span>
+                                        <span id="audio-plate-val" style="font-family: var(--font-heading); font-size: 28px; font-weight: 800; color: #fff;">---</span>
+                                    </div>
+                                    <div id="audio-plate-synth-frame" style="width: 140px; height: 42px; background: #fff; margin-left: auto; border: 1px solid rgba(255,255,255,0.85); box-shadow: 0 4px 15px rgba(0,0,0,0.4); border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                                        <img id="audio-plate-synth" src="#" alt="Placa Sintética Voz" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="plate-card" style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
+                                <span style="font-size: 12px; color: var(--text-secondary);">Confiança Acústica do Motor STT:</span>
+                                <span id="audio-conf-val" style="font-size: 14px; font-weight: 700; color: var(--accent-emerald);">0%</span>
+                            </div>
+
+                            <button class="btn btn-reset" id="btn-audio-reset" style="margin-top: 20px;">Processar Outro Áudio</button>
+                        </div>
+                    </div>
+
+                    <!-- CONTAINER 4: WEBRTC REAL-TIME STREAM -->
+                    <div class="tab-content-pane hidden" id="tab-webrtc">
+                        <!-- Botão de Inicialização de Câmera -->
+                        <div id="webrtc-control-box" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; border: 2px dashed rgba(59, 130, 246, 0.2); border-radius: 20px; background: rgba(59, 130, 246, 0.02); text-align: center;">
+                            <div style="font-size: 40px; margin-bottom: 12px;">📡</div>
+                            <h3 style="font-family: var(--font-heading); font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 6px;">WebRTC Camera Ingestion Pipeline</h3>
+                            <p style="font-size: 13px; color: var(--text-secondary); max-width: 320px; margin-bottom: 20px;">Ative sua câmera local para alimentar o detector de placas em tempo real via canais de vídeo de ultra-baixa latência.</p>
+                            <button class="btn" id="btn-start-webrtc" style="background: var(--accent-blue); color: #fff; padding: 12px 24px; border-radius: 12px; font-weight: 700; border: none; cursor: pointer; box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);">🎥 Conectar Câmera Real-time</button>
+                        </div>
+
+                        <!-- Visualizador da Câmera -->
+                        <div class="results-viewer hidden" id="webrtc-viewer">
+                            <div class="view-box">
+                                <div class="img-frame highlighted" style="min-height: 380px; max-height: 480px; background: #000; position: relative;">
+                                    <video id="webrtc-video" autoplay playsinline style="display: none;"></video>
+                                    <canvas id="webrtc-canvas" style="width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 12px;"></canvas>
+                                    <div class="loader-overlay" id="webrtc-loader">
+                                        <div class="spinner"></div>
+                                        <span>Processando frames neurais WebRTC...</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Crops e Leituras OCR da Câmera -->
+                            <div class="ocr-section" style="margin-top: 24px;">
+                                <h3>Detecções de Câmera Ativa (WebRTC)</h3>
+                                <div class="plates-container" id="webrtc-plates-container">
+                                    <div class="plate-card" style="justify-content: center; color: var(--text-secondary);">
+                                        Aguardando detecção de placas no frame ativo...
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button class="btn btn-reset" id="btn-stop-webrtc" style="background: rgba(244, 63, 94, 0.15); color: var(--accent-rose); border: 1px solid rgba(244, 63, 94, 0.2); margin-top: 16px;">Parar Câmera / WebRTC</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
 
         </main>
+
+
+
     </div>
     
     <script src="/static/js/main.js"></script>

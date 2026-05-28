@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cérebro ALPR - Histórico & Auditoria</title>
+    <!-- Google Fonts: Outfit e Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        /* Estilos adicionais dedicados para o painel de histórico */
+        .historico-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .back-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            color: var(--accent-blue);
+            font-family: var(--font-heading);
+            font-weight: 600;
+            font-size: 15px;
+            transition: transform 0.2s;
+            align-self: flex-start;
+        }
+
+        .back-nav:hover {
+            transform: translateX(-4px);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+        }
+
+        .stat-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--accent-blue);
+        }
+
+        .stat-card.approved::before { background: var(--accent-emerald); }
+        .stat-card.corrected::before { background: var(--accent-purple); }
+        .stat-card.unidentifiable::before { background: var(--accent-rose); }
+
+        .stat-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-val {
+            font-family: var(--font-heading);
+            font-size: 32px;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        /* Tabela Premium */
+        .table-panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 24px;
+            padding: 32px;
+            backdrop-filter: blur(20px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .premium-table-wrapper {
+            overflow-x: auto;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            background: rgba(0, 0, 0, 0.15);
+        }
+
+        .premium-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        .premium-table th {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 16px 20px;
+            font-family: var(--font-heading);
+            font-weight: 600;
+            color: var(--text-secondary);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .premium-table td {
+            padding: 16px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+            vertical-align: middle;
+        }
+
+        .premium-table tr:hover {
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        /* Badges de Auditoria */
+        .status-badge-inline {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge-inline.pending {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+        }
+
+        .status-badge-inline.approved {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            color: var(--accent-emerald);
+        }
+
+        .status-badge-inline.corrected {
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            color: var(--accent-purple);
+        }
+
+        .status-badge-inline.unidentifiable {
+            background: rgba(244, 63, 94, 0.1);
+            border: 1px solid rgba(244, 63, 94, 0.2);
+            color: var(--accent-rose);
+        }
+
+        /* Botões de Ação Compactos */
+        .btn-audit {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 10px;
+            font-family: var(--font-body);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .btn-audit.yes {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-emerald);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .btn-audit.yes:hover {
+            background: var(--accent-emerald);
+            color: #000;
+        }
+
+        .btn-audit.no {
+            background: rgba(139, 92, 246, 0.15);
+            color: var(--accent-purple);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+        }
+
+        .btn-audit.no:hover {
+            background: var(--accent-purple);
+            color: #fff;
+        }
+
+        .btn-audit.unknown {
+            background: rgba(244, 63, 94, 0.15);
+            color: var(--accent-rose);
+            border: 1px solid rgba(244, 63, 94, 0.2);
+        }
+
+        .btn-audit.unknown:hover {
+            background: var(--accent-rose);
+            color: #fff;
+        }
+
+        .btn-audit:active {
+            transform: scale(0.96);
+        }
+
+        /* Crop Hover Zoom */
+        .audit-crop-frame {
+            width: 90px;
+            height: 30px;
+            border-radius: 6px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: zoom-in;
+        }
+
+        .audit-crop-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .audit-crop-frame:hover {
+            transform: scale(1.8) translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            border-color: rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="historico-container">
+        <!-- Navegação de Volta -->
+        <a href="/" class="back-nav">← Voltar para o Painel de Controle</a>
+
+        <!-- Header -->
+        <header class="app-header" style="padding: 20px 32px;">
+            <div class="logo-area">
+                <span class="pulse-dot" style="background-color: var(--accent-purple); box-shadow: 0 0 10px var(--accent-purple);"></span>
+                <h1>Cérebro ALPR <span>Histórico & Auditoria</span></h1>
+            </div>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <a href="/config" class="status-badge" style="text-decoration: none; color: var(--text-primary); border-color: var(--accent-blue); transition: all 0.3s ease; box-shadow: 0 0 10px rgba(59, 130, 246, 0.1);" onmouseover="this.style.boxShadow='0 0 20px rgba(59, 130, 246, 0.35)'; this.style.borderColor='var(--accent-blue)';" onmouseout="this.style.boxShadow='0 0 10px rgba(59, 130, 246, 0.1)';">
+                    <span class="badge-dot" style="background: var(--accent-blue);"></span>
+                    <span class="badge-text" style="font-weight: 600;">Configurar Treino ⚙️</span>
+                </a>
+                <div class="status-badge" style="border-color: var(--accent-purple);">
+                    <span class="badge-dot" style="background: var(--accent-purple);"></span>
+                    <span class="badge-text" style="color: var(--text-secondary);">Active Learning Ativo</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Grade de Estatísticas Rápidas -->
+        <section class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Total Auditadas</span>
+                <span class="stat-val" id="stat-total">0</span>
+            </div>
+            <div class="stat-card approved">
+                <span class="stat-label">Placas Corretas (Certa)</span>
+                <span class="stat-val" id="stat-approved" style="color: var(--accent-emerald);">0</span>
+            </div>
+            <div class="stat-card corrected">
+                <span class="stat-label">Placas Corrigidas (Errada)</span>
+                <span class="stat-val" id="stat-corrected" style="color: var(--accent-purple);">0</span>
+            </div>
+            <div class="stat-card unidentifiable">
+                <span class="stat-label">Não Identificáveis</span>
+                <span class="stat-val" id="stat-unidentifiable" style="color: var(--accent-rose);">0</span>
+            </div>
+        </section>
+
+        <!-- Tabela de Histórico Principal -->
+        <section class="table-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+                <div>
+                    <h2 class="panel-title" style="font-size: 22px;">Registros de Visão Computacional</h2>
+                    <p class="panel-subtitle" style="margin-top: 4px;">Audite as detecções do YOLO e EasyOCR pendentes para retreino.</p>
+                </div>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <span style="font-size: 13px; color: var(--text-secondary);">Filtrar por Status:</span>
+                    <select id="historico-filter" style="background: rgba(255,255,255,0.06); color: var(--text-primary); border: 1px solid rgba(255,255,255,0.08); padding: 8px 16px; border-radius: 10px; font-family: var(--font-body); font-size: 13px; cursor: pointer; outline: none;">
+                        <option value="all">Todos os registros</option>
+                        <option value="pending" selected>Pendentes de Revisão</option>
+                        <option value="approved">Aprovadas (Certa)</option>
+                        <option value="corrected">Corrigidas (Errada)</option>
+                        <option value="unidentifiable">Não Identificáveis</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Wrapper da Tabela Premium -->
+            <div class="premium-table-wrapper">
+                <table class="premium-table">
+                    <thead>
+                        <tr>
+                            <th>Horário</th>
+                            <th>Origem</th>
+                            <th>Imagem (Recorte)</th>
+                            <th>Leitura do OCR</th>
+                            <th>Confiança</th>
+                            <th>Status da Auditoria</th>
+                            <th style="width: 280px; text-align: right;">Ações de Validação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historico-table-body">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 40px;">
+                                Carregando registros...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const tableBody = document.getElementById("historico-table-body");
+            const histFilter = document.getElementById("historico-filter");
+            
+            async function loadHistory() {
+                try {
+                    const res = await fetch("/api/history");
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    
+                    // 1. Atualiza os cards de estatísticas rápidas
+                    let total = data.length;
+                    let approved = data.filter(i => i.status === "approved").length;
+                    let corrected = data.filter(i => i.status === "corrected").length;
+                    let unidentifiable = data.filter(i => i.status === "unidentifiable").length;
+                    
+                    document.getElementById("stat-total").textContent = total;
+                    document.getElementById("stat-approved").textContent = approved;
+                    document.getElementById("stat-corrected").textContent = corrected;
+                    document.getElementById("stat-unidentifiable").textContent = unidentifiable;
+                    
+                    // 2. Filtra os dados conforme a seleção do usuário
+                    const filterVal = histFilter.value;
+                    const filtered = data.filter(item => {
+                        if (filterVal === "all") return true;
+                        return item.status === filterVal;
+                    });
+                    
+                    if (filtered.length === 0) {
+                        tableBody.innerHTML = `
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 40px;">
+                                    Nenhum registro encontrado para a categoria selecionada.
+                                </td>
+                            </tr>
+                        `;
+                        return;
+                    }
+                    
+                    // 3. Renderiza as linhas da tabela
+                    tableBody.innerHTML = "";
+                    filtered.forEach(item => {
+                        const tr = document.createElement("tr");
+                        
+                        // Horário amigável
+                        const timeStr = new Date(item.timestamp).toLocaleTimeString();
+                        
+                        // Badge de origem
+                        const originBadge = item.source_type === "image" 
+                            ? `<span style="color: #60a5fa;">📸 Imagem</span>` 
+                            : `<span style="color: #c084fc;">📹 Vídeo (CCTV)</span>`;
+                            
+                        // Badge de status
+                        let statusBadge = "";
+                        if (item.status === "pending") {
+                            statusBadge = `<span class="status-badge-inline pending">Pendente</span>`;
+                        } else if (item.status === "approved") {
+                            statusBadge = `<span class="status-badge-inline approved">Certa (Aprovada)</span>`;
+                        } else if (item.status === "corrected") {
+                            statusBadge = `<span class="status-badge-inline corrected">Corrigida: ${item.corrected_text}</span>`;
+                        } else if (item.status === "unidentifiable") {
+                            statusBadge = `<span class="status-badge-inline unidentifiable">Não Identificável</span>`;
+                        }
+                        
+                        // Snapshot de Origem
+                        let originHtml = "";
+                        if (item.snapshot_path) {
+                            originHtml = `
+                                <div style="display: flex; flex-direction: column; gap: 6px;">
+                                    ${originBadge}
+                                    <div class="audit-crop-frame" style="width: 90px; height: 50px;" title="Clique para ver imagem completa">
+                                        <img src="${item.snapshot_path}" alt="Snapshot" style="object-fit: cover;" onclick="window.open('${item.snapshot_path}', '_blank')">
+                                    </div>
+                                </div>
+                            `;
+                        } else {
+                            originHtml = `
+                                <div style="display: flex; flex-direction: column; gap: 6px;">
+                                    ${originBadge}
+                                    <div style="font-size: 11px; color: var(--text-secondary); font-style: italic;">Sem snapshot</div>
+                                </div>
+                            `;
+                        }
+                        
+                        // Controles de validação
+                        let controlsHtml = "";
+                        if (item.status === "pending") {
+                            controlsHtml = `
+                                <div id="controls-${item.id}" style="display: flex; gap: 8px; justify-content: flex-end;">
+                                    <button class="btn-audit yes" onclick="submitAudit(${item.id}, 'approved')">Certa (✓)</button>
+                                    <button class="btn-audit no" onclick="showCorrectionInput(${item.id})">Errada (✏)</button>
+                                    <button class="btn-audit unknown" onclick="submitAudit(${item.id}, 'unidentifiable')">Não Consigo Identificar (❌)</button>
+                                </div>
+                                <div class="hidden" id="correction-${item.id}" style="display: flex; gap: 8px; justify-content: flex-end; align-items: center;">
+                                    <input type="text" id="input-${item.id}" placeholder="Digitar placa" style="background: rgba(0,0,0,0.3); color: #fff; border: 1px solid rgba(255,255,255,0.1); padding: 5px 10px; border-radius: 8px; font-family: var(--font-body); font-size: 13px; text-transform: uppercase; width: 120px;" value="${item.detected_text}">
+                                    <button class="btn-audit no" style="background: var(--accent-purple); color: #fff;" onclick="submitAuditCorrection(${item.id})">Salvar</button>
+                                </div>
+                            `;
+                        } else {
+                            controlsHtml = `<span style="color: var(--text-secondary); font-size: 13px; font-style: italic;">Auditoria concluída</span>`;
+                        }
+                        
+                        tr.innerHTML = `
+                            <td style="font-weight: 500;">${timeStr}</td>
+                            <td>${originHtml}</td>
+                            <td>
+                                <div class="audit-crop-frame">
+                                    <img src="${item.crop_path || '#'}" alt="Crop Placa">
+                                </div>
+                            </td>
+                            <td style="font-family: var(--font-heading); font-size: 16px; font-weight: 700;">${item.detected_text}</td>
+                            <td style="font-weight: 600; color: var(--accent-emerald);">${(item.ocr_conf * 100).toFixed(0)}%</td>
+                            <td>${statusBadge}</td>
+                            <td style="text-align: right;">${controlsHtml}</td>
+                        `;
+                        tableBody.appendChild(tr);
+                    });
+                } catch (err) {
+                    console.error("Erro ao carregar histórico:", err);
+                }
+            }
+            
+            // Handlers Globais mapeados no window
+            window.submitAudit = function(id, status) {
+                fetch("/api/history/feedback", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id, status })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        loadHistory();
+                    } else {
+                        alert(data.error);
+                    }
+                })
+                .catch(err => console.error(err));
+            };
+            
+            window.showCorrectionInput = function(id) {
+                document.getElementById(`controls-${id}`).classList.add("hidden");
+                document.getElementById(`correction-${id}`).classList.remove("hidden");
+                document.getElementById(`input-${id}`).focus();
+            };
+            
+            window.submitAuditCorrection = function(id) {
+                const text = document.getElementById(`input-${id}`).value.trim().toUpperCase();
+                if (text.length < 6 || text.length > 8) {
+                    alert("Por favor, digite uma placa válida!");
+                    return;
+                }
+                
+                fetch("/api/history/feedback", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id, status: "corrected", corrected_text: text })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        loadHistory();
+                    } else {
+                        alert(data.error);
+                    }
+                })
+                .catch(err => console.error(err));
+            };
+            
+            histFilter.addEventListener("change", loadHistory);
+            
+            // Inicialização
+            loadHistory();
+            
+            // Recarrega estatísticas a cada 5 segundos
+            setInterval(loadHistory, 5000);
+        });
+    </script>
+</body>
+</html>

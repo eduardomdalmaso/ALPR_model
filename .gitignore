@@ -16,16 +16,31 @@ __pycache__/
 venv/
 env/
 .ipynb_checkpoints/
+.pytest_cache/
 
 # --- Datasets e Dados de Treino ---
 data/
 output/
+static/uploads/*
+!static/uploads/.gitkeep
+static/output/*
+!static/output/.gitkeep
+
+# --- Bancos de Dados SQLite ---
+*.db
+*.sqlite
+*.sqlite3
 
 # --- Pesos e Checkpoints dos Modelos ---
 models/runs/
 models/production/
+models/versions/
 runs/
 *.pt
 *.onnx
 *.engine
 
+# --- DVC (Data Version Control) ---
+.dvc/config.local
+.dvc/cache/
+.dvc/tmp/

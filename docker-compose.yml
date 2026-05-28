@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  alpr-suite:
+    build: .
+    container_name: alpr_validation_suite
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      # Mapeia uploads, outputs, cérebro SQLite e dados de retreino para persistência local fora do container
+      - ./static/uploads:/app/static/uploads
+      - ./static/output:/app/static/output
+      - ./alpr_brain.db:/app/alpr_brain.db
+      - ./data:/app/data
+      - ./models:/app/models
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -1,0 +1,41 @@
+# ==============================================================================
+# 🐳 Cérebro ALPR - Dockerfile de Alta Performance para GPU (CUDA)
+# ==============================================================================
+# Imagem base oficial do PyTorch com suporte a CUDA 11.8 e CUDNN 8 para Tensor Cores
+FROM pytorch/pytorch:2.1.0-cuda11.8-cudnn8-runtime
+
+# Define o diretório de trabalho principal dentro do container
+WORKDIR /app
+
+# Configura variáveis de ambiente cruciais para otimização de Python e MLOps
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=1 \
+    FORCE_CUDA=1
+
+# Instala dependências de sistema essenciais para processamento de imagem (OpenCV, GLib)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    build-essential \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copia e instala as dependências Python em cache
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+# Cria diretórios de persistência para evitar erros de permissão e garantir persistência MLOps
+RUN mkdir -p /app/static/uploads /app/static/output /app/data/active_learning /app/models/production /app/models/versions
+
+# Copia todo o código-fonte do projeto para o container
+COPY . .
+
+# Expõe a porta do dashboard Flask (5000) e do servidor MLOps
+EXPOSE 5000
+
+# Executa teste inicial do CUDA e inicia a aplicação Flask principal
+CMD python -c "import torch; print('🚀 CUDA está disponível:', torch.cuda.is_available()); print('🎮 GPU ativa:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'Nenhuma')" && \
+    python src/app.py

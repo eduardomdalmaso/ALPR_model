@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cérebro ALPR - Configurações de Treino & MLOps</title>
+    <!-- Google Fonts: Outfit e Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        /* Estilos adicionais dedicados para o painel de MLOps */
+        .config-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .back-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            color: var(--accent-blue);
+            font-family: var(--font-heading);
+            font-weight: 600;
+            font-size: 15px;
+            transition: transform 0.2s;
+            align-self: flex-start;
+        }
+
+        .back-nav:hover {
+            transform: translateX(-4px);
+        }
+
+        .mlops-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .mlops-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Formulários e Inputs Premium */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-control {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: #fff;
+            font-family: var(--font-body);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .form-control:focus {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
+        }
+
+        select.form-control {
+            cursor: pointer;
+        }
+
+        select.form-control option {
+            background: #12162b;
+            color: #fff;
+        }
+
+        /* Efeito de autotuning neon */
+        .glowing-field {
+            animation: pulse-border 1.5s infinite alternate;
+        }
+
+        @keyframes pulse-border {
+            0% {
+                border-color: rgba(16, 185, 129, 0.4);
+                box-shadow: 0 0 5px rgba(16, 185, 129, 0.2);
+            }
+            100% {
+                border-color: var(--accent-emerald);
+                box-shadow: 0 0 15px rgba(16, 185, 129, 0.6);
+            }
+        }
+
+        /* Hardware Alert Banner */
+        .hardware-alert {
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: 16px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 12px;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .hardware-alert-icon {
+            font-size: 24px;
+        }
+
+        .hardware-alert-text h4 {
+            font-family: var(--font-heading);
+            color: var(--accent-emerald);
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .hardware-alert-text p {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* Table & Timeline styling */
+        .timeline-table-wrapper {
+            overflow-x: auto;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            background: rgba(0, 0, 0, 0.15);
+        }
+
+        .timeline-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .timeline-table th {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 14px 16px;
+            font-family: var(--font-heading);
+            font-weight: 600;
+            color: var(--text-secondary);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .timeline-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+            vertical-align: middle;
+        }
+
+        /* Badges MLOps */
+        .status-badge-inline {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .status-badge-inline.champion {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: var(--accent-emerald);
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.15);
+        }
+
+        .status-badge-inline.challenger {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--text-secondary);
+        }
+
+        .status-badge-inline.challenger-rejected {
+            background: rgba(244, 63, 94, 0.08);
+            border: 1px solid rgba(244, 63, 94, 0.15);
+            color: var(--accent-rose);
+        }
+    </style>
+</head>
+<body>
+    <div class="config-container">
+        <!-- Navegação de Volta -->
+        <a href="/" class="back-nav">← Voltar para o Painel de Controle</a>
+
+        <!-- Header -->
+        <header class="app-header" style="padding: 20px 32px;">
+            <div class="logo-area">
+                <span class="pulse-dot" style="background-color: var(--accent-purple); box-shadow: 0 0 10px var(--accent-purple);"></span>
+                <h1>Cérebro ALPR <span>Configurações de Treino & MLOps</span></h1>
+            </div>
+            <div class="status-badge" id="train-indicator" style="border-color: var(--text-secondary);">
+                <span class="badge-dot" id="train-indicator-dot" style="background: var(--text-secondary);"></span>
+                <span class="badge-text" id="train-indicator-text" style="color: var(--text-secondary);">Pronto</span>
+            </div>
+        </header>
+
+        <!-- Grade Principal MLOps -->
+        <div class="mlops-grid">
+            
+            <!-- Coluna da Esquerda: Painel de Controle e Parâmetros -->
+            <section class="panel glassmorphism" style="gap: 16px;">
+                <div>
+                    <h2 class="panel-title" style="font-size: 22px;">Parâmetros de Treinamento</h2>
+                    <p class="panel-subtitle" style="margin-top: 4px;">Configure a arquitetura de visão computacional do YOLO.</p>
+                </div>
+
+                <!-- Banner de Hardware Otimizado (Inserido Dinamicamente) -->
+                <div id="hardware-banner-container"></div>
+
+                <!-- Botão de Autotuning de Hardware -->
+                <button class="btn btn-reset" id="btn-optimize-hw" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald); border: 1px solid rgba(16, 185, 129, 0.2); font-weight: 700; width: 100%; height: 50px; border-radius: 14px; margin-bottom: 8px;">
+                    🚀 Detectar Hardware & Otimizar Parâmetros
+                </button>
+
+                <form id="train-form" style="display: flex; flex-direction: column;">
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="model">Modelo YOLO Base</label>
+                        <select class="form-control" id="model">
+                            <option value="yolov8n.pt">YOLOv8 Nano (yolov8n.pt) - Ultraleve [6.5 MB]</option>
+                            <option value="yolov8s.pt">YOLOv8 Small (yolov8s.pt) - Rápido [11.2 MB]</option>
+                            <option value="yolov8m.pt">YOLOv8 Medium (yolov8m.pt) - Equilibrado [25.9 MB]</option>
+                            <option value="yolov8l.pt">YOLOv8 Large (yolov8l.pt) - Altíssima Acurácia [43.7 MB]</option>
+                            <option value="yolov8x.pt">YOLOv8 X-Large (yolov8x.pt) - Modelo de Elite [68.2 MB]</option>
+                        </select>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label class="form-label" for="epochs">Épocas (Iterações)</label>
+                            <input type="number" class="form-control" id="epochs" value="50" min="5" max="300">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="batch_size">Tamanho do Lote (Batch)</label>
+                            <select class="form-control" id="batch_size">
+                                <option value="4">Lote 4 (Notebooks)</option>
+                                <option value="8">Lote 8 (GPUs básicas)</option>
+                                <option value="16">Lote 16 (Padrão médio)</option>
+                                <option value="32">Lote 32 (RTX 4070/4080)</option>
+                                <option value="64">Lote 64 (RTX 5090 / Elite VRAM)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="form-group">
+                            <label class="form-label" for="img_size">Resolução da Imagem</label>
+                            <select class="form-control" id="img_size">
+                                <option value="320">320px (Muito rápido, baixa precisão)</option>
+                                <option value="640" selected>640px (Padrão de indústria)</option>
+                                <option value="1280">1280px (Alta fidelidade - Placas pequenas)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="workers">Threads CPU (Workers)</label>
+                            <input type="number" class="form-control" id="workers" value="4" min="1" max="16">
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="flex-direction: row; gap: 10px; align-items: center; padding: 6px 0;">
+                        <input type="checkbox" id="mixed_precision" checked style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent-purple);">
+                        <label for="mixed_precision" style="font-size: 13px; font-weight: 500; cursor: pointer; color: var(--text-primary);">Ativar Precisão Mista FP16/BF16 (Aceleração por Tensor Cores)</label>
+                    </div>
+
+                    <!-- Botão de Ação Iniciar Treino -->
+                    <button type="button" class="btn btn-reset" id="btn-start-train" style="background: var(--accent-purple); color: #fff; width: 100%; height: 50px; font-size: 15px; font-weight: 700; border-radius: 14px; margin-top: 14px; box-shadow: var(--neon-shadow);">
+                        Iniciar Treinamento do Modelo
+                    </button>
+                    
+                    <!-- Botão de Parar Treino -->
+                    <button type="button" class="btn btn-reset hidden" id="btn-stop-train" style="background: rgba(244, 63, 94, 0.15); color: var(--accent-rose); border: 1px solid rgba(244, 63, 94, 0.2); width: 100%; height: 50px; font-size: 15px; font-weight: 700; border-radius: 14px; margin-top: 10px;">
+                        Parar Treinamento Ativo
+                    </button>
+
+                </form>
+            </section>
+
+            <!-- Coluna da Direita: Model Registry (Registro de Modelos) -->
+            <section class="panel glassmorphism" style="gap: 16px;">
+                <div>
+                    <h2 class="panel-title" style="font-size: 22px;">Model Registry (Histórico de Versões)</h2>
+                    <p class="panel-subtitle" style="margin-top: 4px;">Acompanhe o histórico de promoção Champion vs Challenger baseada em performance real.</p>
+                </div>
+
+                <div class="timeline-table-wrapper">
+                    <table class="timeline-table">
+                        <thead>
+                            <tr>
+                                <th>Data/Hora</th>
+                                <th>Versão</th>
+                                <th>mAP50</th>
+                                <th>Precisão</th>
+                                <th>Recall</th>
+                                <th>Perda (Loss)</th>
+                                <th>Status MLOps</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registry-table-body">
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 40px;">
+                                    Carregando histórico do registro...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const tableBody = document.getElementById("registry-table-body");
+            const btnOptimize = document.getElementById("btn-optimize-hw");
+            const btnStart = document.getElementById("btn-start-train");
+            const btnStop = document.getElementById("btn-stop-train");
+            const bannerContainer = document.getElementById("hardware-banner-container");
+            const trainInd = document.getElementById("train-indicator");
+            const trainIndDot = document.getElementById("train-indicator-dot");
+            const trainIndText = document.getElementById("train-indicator-text");
+
+            // Elementos do Form
+            const elModel = document.getElementById("model");
+            const elEpochs = document.getElementById("epochs");
+            const elBatch = document.getElementById("batch_size");
+            const elImgsz = document.getElementById("img_size");
+            const elWorkers = document.getElementById("workers");
+            const elHalf = document.getElementById("mixed_precision");
+
+            let checkActiveInterval = null;
+
+            // 1. Carrega o Histórico do Model Registry
+            async function loadModelRegistry() {
+                try {
+                    const res = await fetch("/api/models");
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    
+                    if (data.length === 0) {
+                        tableBody.innerHTML = `
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 40px;">
+                                    Nenhum modelo registrado no banco ainda.
+                                </td>
+                            </tr>
+                        `;
+                        return;
+                    }
+                    
+                    tableBody.innerHTML = "";
+                    data.forEach(item => {
+                        const tr = document.createElement("tr");
+                        
+                        // Data amigável
+                        const dateStr = new Date(item.timestamp).toLocaleString("pt-BR");
+                        
+                        // Badge de status MLOps
+                        let badgeHtml = "";
+                        if (item.status === "production") {
+                            badgeHtml = `<span class="status-badge-inline champion">🏆 Champion (Ativo)</span>`;
+                            tr.style.background = "rgba(16, 185, 129, 0.02)";
+                        } else if (item.status === "inactive" || item.status === "backup") {
+                            // Verifica se o mAP50 foi menor do que o inicial para identificar Challenger rejeitado
+                            if (item.map50 < 0.9421 && item.version !== "v1.0.0-base") {
+                                badgeHtml = `<span class="status-badge-inline challenger-rejected">❌ Challenger Rejeitado</span>`;
+                            } else {
+                                badgeHtml = `<span class="status-badge-inline challenger">📦 Challenger (Backup)</span>`;
+                            }
+                        }
+                        
+                        tr.innerHTML = `
+                            <td style="font-weight: 500;">${dateStr}</td>
+                            <td style="font-family: var(--font-heading); font-weight: 700;">${item.version}</td>
+                            <td style="font-weight: 600; color: var(--accent-emerald);">${(item.map50 * 100).toFixed(2)}%</td>
+                            <td>${(item.precision * 100).toFixed(1)}%</td>
+                            <td>${(item.recall * 100).toFixed(1)}%</td>
+                            <td style="color: var(--text-secondary);">${item.loss.toFixed(4)}</td>
+                            <td>${badgeHtml}</td>
+                        `;
+                        tableBody.appendChild(tr);
+                    });
+                } catch (err) {
+                    console.error("Erro ao carregar model registry:", err);
+                }
+            }
+
+            // 2. Consulta o Hardware e faz o Autotuning (Preenche Form)
+            async function performAutotuning() {
+                try {
+                    btnOptimize.textContent = "⚙️ Detectando Hardware...";
+                    const res = await fetch("/api/hardware/optimize");
+                    if (!res.ok) throw new Error("Erro na API");
+                    const data = await res.json();
+                    
+                    // Exibe o banner do hardware detectado
+                    bannerContainer.innerHTML = `
+                        <div class="hardware-alert">
+                            <span class="hardware-alert-icon">⚡</span>
+                            <div class="hardware-alert-text">
+                                <h4>Perfil de Hardware Detectado: ${data.profile}</h4>
+                                <p>Dispositivo: <strong>${data.hardware_detected}</strong>. Configurações ótimas foram aplicadas.</p>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // Preenche o formulário com efeitos luminosos
+                    elModel.value = data.model;
+                    elEpochs.value = data.epochs;
+                    elBatch.value = data.batch_size;
+                    elImgsz.value = data.img_size;
+                    elWorkers.value = data.workers;
+                    elHalf.checked = !data.no_half;
+                    
+                    // Efeito de neon piscando nos campos alterados para WOW do usuário
+                    const fields = [elModel, elEpochs, elBatch, elImgsz, elWorkers];
+                    fields.forEach(f => {
+                        f.classList.add("glowing-field");
+                        setTimeout(() => f.classList.remove("glowing-field"), 3000);
+                    });
+                    
+                    btnOptimize.innerHTML = "🚀 Detectar Hardware & Otimizar Parâmetros";
+                } catch (err) {
+                    console.error(err);
+                    btnOptimize.textContent = "❌ Falha ao Otimizar";
+                    setTimeout(() => btnOptimize.innerHTML = "🚀 Detectar Hardware & Otimizar Parâmetros", 3000);
+                }
+            }
+
+            // 3. Verifica se existe treino ativo rodando no servidor
+            async function checkTrainingStatus() {
+                try {
+                    const res = await fetch("/api/metrics");
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    
+                    if (data.status === "training") {
+                        // Treino ativo
+                        trainInd.style.borderColor = "#f59e0b";
+                        trainIndDot.style.background = "#f59e0b";
+                        trainIndDot.style.boxShadow = "0 0 10px #f59e0b";
+                        trainIndDot.style.animation = "pulse 1.2s infinite";
+                        trainIndText.textContent = `Treinando (${data.percent_complete}% Concluído)`;
+                        trainIndText.style.color = "#f59e0b";
+                        
+                        btnStart.disabled = true;
+                        btnStart.style.opacity = "0.5";
+                        btnStart.textContent = "Treinamento em Andamento...";
+                        btnStop.classList.remove("hidden");
+                    } else {
+                        // Sem treino ativo
+                        trainInd.style.borderColor = "var(--panel-border)";
+                        trainIndDot.style.background = "var(--text-secondary)";
+                        trainIndDot.style.boxShadow = "none";
+                        trainIndDot.style.animation = "none";
+                        trainIndText.textContent = "Pronto / Ocioso";
+                        trainIndText.style.color = "var(--text-secondary)";
+                        
+                        btnStart.disabled = false;
+                        btnStart.style.opacity = "1";
+                        btnStart.textContent = "Iniciar Treinamento do Modelo";
+                        btnStop.classList.add("hidden");
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+
+            // 4. Inicia o Treinamento no Servidor
+            async function startTraining() {
+                const payload = {
+                    model: elModel.value,
+                    epochs: parseInt(elEpochs.value),
+                    batch_size: parseInt(elBatch.value),
+                    img_size: parseInt(elImgsz.value),
+                    workers: parseInt(elWorkers.value),
+                    no_half: !elHalf.checked
+                };
+                
+                try {
+                    btnStart.textContent = "⚙️ Inicializando processo...";
+                    const res = await fetch("/api/train/start", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    const data = await res.json();
+                    if (data.success) {
+                        alert(data.message);
+                        checkTrainingStatus();
+                    } else {
+                        alert(data.error || "Falha ao iniciar treinamento.");
+                        btnStart.textContent = "Iniciar Treinamento do Modelo";
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert("Erro interno ao disparar treino.");
+                    btnStart.textContent = "Iniciar Treinamento do Modelo";
+                }
+            }
+
+            // 5. Interrompe o Treinamento no Servidor
+            async function stopTraining() {
+                if (!confirm("Tem certeza absoluta de que deseja encerrar e abortar o treinamento atual? Todos os progressos desta época serão perdidos.")) {
+                    return;
+                }
+                
+                try {
+                    btnStop.textContent = "⚙️ Abortando processo...";
+                    const res = await fetch("/api/train/stop", {
+                        method: "POST"
+                    });
+                    
+                    const data = await res.json();
+                    if (data.success) {
+                        alert(data.message);
+                        checkTrainingStatus();
+                        loadModelRegistry();
+                    } else {
+                        alert(data.error);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert("Erro interno ao solicitar parada.");
+                }
+            }
+
+            // Event Listeners
+            btnOptimize.addEventListener("click", performAutotuning);
+            btnStart.addEventListener("click", startTraining);
+            btnStop.addEventListener("click", stopTraining);
+
+            // Inicializações
+            loadModelRegistry();
+            checkTrainingStatus();
+            
+            // Loop de atualização das métricas e timeline
+            setInterval(checkTrainingStatus, 3000);
+            setInterval(loadModelRegistry, 10000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # 🚗 Cérebro ALPR: Serviço Principal do Dashboard & Inferência GPU
+  alpr-suite:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.gpu
+    container_name: alpr_suite_gpu
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      # Mapeamento estático e persistente para Active Learning, Banco MLOps e Modelos
+      - ../static/uploads:/app/static/uploads
+      - ../static/output:/app/static/output
+      - ../alpr_brain.db:/app/alpr_brain.db
+      - ../data:/app/data
+      - ../models:/app/models
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - MLFLOW_TRACKING_URI=http://mlflow-server:5000
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    depends_on:
+      - mlflow-server
+
+  # 📊 Servidor MLflow Local para Rastreamento de Experimentos e Model Registry
+  mlflow-server:
+    image: ghcr.io/mlflow/mlflow:v2.10.2
+    container_name: mlflow_mlops_server
+    restart: unless-stopped
+    ports:
+      - "8080:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+      --host 0.0.0.0
+      --port 5000
+
+  # 📈 Prometheus: Observabilidade de Drift e Latência de Produção
+  prometheus:
+    image: prom/prometheus:v2.45.0
+    container_name: prometheus_drift_monitor
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - prometheus_data:/prometheus
+    # Configuração embutida simulada para capturar métricas da API de Observabilidade
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+
+volumes:
+  mlflow_data:
+  prometheus_data:
