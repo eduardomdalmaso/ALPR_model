@@ -1,15 +1,15 @@
 /* --- Variáveis de Estilo (Design System) --- */
 :root {
-    --bg-gradient: linear-gradient(135deg, #0d0f19 0%, #171b30 100%);
-    --panel-bg: rgba(22, 28, 54, 0.45);
-    --panel-border: rgba(255, 255, 255, 0.08);
-    --text-primary: #f1f3f9;
-    --text-secondary: #9aa5ce;
-    --accent-blue: #3b82f6;
-    --accent-purple: #8b5cf6;
-    --accent-emerald: #10b981;
-    --accent-rose: #f43f5e;
-    --neon-shadow: 0 0 20px rgba(139, 92, 246, 0.35);
+    --bg-gradient: linear-gradient(135deg, #0b0c10 0%, #15161b 100%); /* Ultra premium neutral dark charcoal */
+    --panel-bg: rgba(23, 25, 33, 0.65); /* Sleek translucent slate black */
+    --panel-border: rgba(255, 255, 255, 0.055); /* Muted titanium borders */
+    --text-primary: #f3f4f6; /* Soft light gray */
+    --text-secondary: #9ca3af; /* Neutral slate gray */
+    --accent-blue: #64748b; /* Neutral slate gray accent */
+    --accent-purple: #4b5563; /* Subtle cool charcoal/graphite accent */
+    --accent-emerald: #10b981; /* Elegant green */
+    --accent-rose: #ef4444; /* Elegant rose */
+    --neon-shadow: 0 0 15px rgba(255, 255, 255, 0.05); /* Sophisticated subtle glow */
     --font-heading: 'Outfit', sans-serif;
     --font-body: 'Inter', sans-serif;
 }
@@ -29,10 +29,103 @@ body {
     overflow-x: hidden;
 }
 
+/* --- Sidebar & Layout Flex System --- */
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+}
+
+.sidebar {
+    width: 270px;
+    background: rgba(13, 14, 18, 0.95);
+    border-right: 1px solid var(--panel-border);
+    display: flex;
+    flex-direction: column;
+    padding: 32px 24px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    backdrop-filter: blur(20px);
+    z-index: 100;
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 40px;
+}
+
+.sidebar-brand h2 {
+    font-family: var(--font-heading);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #f3f4f6, #9ca3af);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-family: var(--font-heading);
+    font-weight: 600;
+    font-size: 14px;
+    border-radius: 12px;
+    transition: all 0.25s ease;
+    border: 1px solid transparent;
+}
+
+.nav-item:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.nav-item.active {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.06);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    padding-top: 24px;
+}
+
+.main-content {
+    flex: 1;
+    padding: 40px;
+    max-width: 1600px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    overflow-y: auto;
+}
+
 .app-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 24px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
     gap: 24px;
@@ -44,7 +137,7 @@ body {
     justify-content: space-between;
     align-items: center;
     padding: 16px 24px;
-    background: rgba(18, 22, 43, 0.6);
+    background: rgba(18, 20, 26, 0.6);
     border: 1px solid var(--panel-border);
     border-radius: 16px;
     backdrop-filter: blur(12px);
@@ -60,7 +153,7 @@ body {
     font-family: var(--font-heading);
     font-weight: 800;
     font-size: 24px;
-    background: linear-gradient(90deg, #60a5fa, #c084fc);
+    background: linear-gradient(90deg, #e2e8f0, #94a3b8);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -85,19 +178,19 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.04);
     padding: 6px 14px;
     border-radius: 20px;
     font-size: 13px;
     font-weight: 500;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .status-badge .badge-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--accent-blue);
+    background: var(--text-secondary);
 }
 
 .status-badge.trained .badge-dot {
@@ -105,7 +198,7 @@ body {
 }
 
 .status-badge.awaiting_training .badge-dot {
-    background: var(--accent-purple);
+    background: var(--text-secondary);
 }
 
 .status-badge.training .badge-dot {
@@ -117,11 +210,11 @@ body {
 /* --- Dashboard Grid --- */
 .dashboard-grid {
     display: grid;
-    grid-template-columns: 1fr 1.2fr;
+    grid-template-columns: 1fr 1.3fr;
     gap: 24px;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
     .dashboard-grid {
         grid-template-columns: 1fr;
     }
@@ -134,7 +227,7 @@ body {
     border-radius: 24px;
     padding: 32px;
     backdrop-filter: blur(20px);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -555,4 +648,10 @@ body {
 
 @keyframes spin {
     to { transform: rotate(360deg); }
+}
+
+/* --- Dropdown Select & Option Premium Styling --- */
+select option {
+    background: #0d0e12 !important; /* Premium neutral dark option background */
+    color: var(--text-primary) !important; /* Premium platinum text color */
 }

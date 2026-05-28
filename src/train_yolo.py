@@ -8,6 +8,15 @@ def setup_data_yaml(base_dir="data", output_yaml="data/data.yaml"):
     """
     Gera o arquivo data.yaml de configuração do dataset com caminhos absolutos corretos.
     """
+    # 1. Padroniza as classes das anotações em 0 ('license-plate') automaticamente antes do treino
+    try:
+        import sys
+        sys.path.append(os.path.join(os.path.dirname(__file__)))
+        from standardize_dataset import standardize_labels
+        standardize_labels(base_dir)
+    except Exception as e:
+        print(f"[DATA MLOps WARNING] Falha ao executar padronização de classes: {e}")
+
     abs_base = os.path.abspath(base_dir)
     
     # As divisões comuns para o dataset de 10k imagens do Kaggle
@@ -179,6 +188,19 @@ def train_yolo(data_yaml, epochs=50, img_size=640, batch_size=16, model_type="yo
     """
     Carrega o modelo base YOLO e inicia o treinamento.
     """
+    # Deleta results.csv antigo se existir para evitar que a API do dashboard leia dados obsoletos no início do treino
+    old_csvs = [
+        os.path.join("models", "runs", "license_plate_detector", "results.csv"),
+        os.path.join("runs", "detect", "models", "runs", "license_plate_detector", "results.csv")
+    ]
+    for csv_p in old_csvs:
+        if os.path.exists(csv_p):
+            try:
+                os.remove(csv_p)
+                print(f"[MLOps Clear] Arquivo de resultados obsoleto deletado: {csv_p}")
+            except Exception as e:
+                print(f"[MLOps Clear WARNING] Não foi possível deletar {csv_p}: {e}")
+
     print(f"Carregando o modelo base: {model_type}...")
     model = YOLO(model_type)
     
@@ -196,20 +218,38 @@ def train_yolo(data_yaml, epochs=50, img_size=640, batch_size=16, model_type="yo
         half=half, # Ativa precisão mista (FP16/BF16) excelente para RTX 5090
         project="models/runs",
         name="license_plate_detector",
+        exist_ok=True, # Sobrescreve a pasta para manter caminhos estáveis
+        patience=10, # EARLY STOPPING: Para o treino caso as métricas estagnem por 10 épocas
         save=True
     )
     
     # Copia o melhor peso gerado para uma pasta de produção direta para uso rápido
     production_dir = "models/production"
     os.makedirs(production_dir, exist_ok=True)
-    best_weights = os.path.join("models/runs", "license_plate_detector", "weights", "best.pt")
-    yolo_best_weights = os.path.join("runs", "detect", "models", "runs", "license_plate_detector", "weights", "best.pt")
     
+    save_dir_str = str(results.save_dir) if results and hasattr(results, "save_dir") else None
     selected_best = None
-    if os.path.exists(best_weights):
-        selected_best = best_weights
-    elif os.path.exists(yolo_best_weights):
-        selected_best = yolo_best_weights
+    
+    if save_dir_str:
+        best_p = os.path.join(save_dir_str, "weights", "best.pt")
+        if os.path.exists(best_p):
+            selected_best = best_p
+            
+    if not selected_best:
+        # Fallback de busca dinâmica de pesos baseada em tempo de modificação
+        candidates = []
+        for b_dir in ["models/runs", "runs/detect/models/runs"]:
+            if os.path.exists(b_dir):
+                subdirs = [os.path.join(b_dir, d) for d in os.listdir(b_dir) if d.startswith("license_plate_detector")]
+                candidates.extend(subdirs)
+        if candidates:
+            def get_mtime(path):
+                p_weights = os.path.join(path, "weights", "best.pt")
+                return os.path.getmtime(p_weights) if os.path.exists(p_weights) else os.path.getmtime(path)
+            candidates.sort(key=get_mtime)
+            best_p = os.path.join(candidates[-1], "weights", "best.pt")
+            if os.path.exists(best_p):
+                selected_best = best_p
         
     if selected_best:
         prod_weights_path = os.path.join(production_dir, "license_plate_yolo.pt")
@@ -219,33 +259,38 @@ def train_yolo(data_yaml, epochs=50, img_size=640, batch_size=16, model_type="yo
     
     return results
 
-def register_and_promote_model(model_opt, epochs, img_opt, batch_opt):
+def register_and_promote_model(model_opt, epochs, img_opt, batch_opt, save_dir=None):
     import sqlite3
     import pandas as pd
     from datetime import datetime
     import shutil
     
-    # 1. Caminhos para logs do YOLO e pesos
-    results_path = os.path.join("models", "runs", "license_plate_detector", "results.csv")
-    yolo_default_path = os.path.join("runs", "detect", "models", "runs", "license_plate_detector", "results.csv")
-    
-    selected_csv = None
-    if os.path.exists(results_path):
-        selected_csv = results_path
-    elif os.path.exists(yolo_default_path):
-        selected_csv = yolo_default_path
+    # 1. Determina a pasta de logs e pesos
+    if not save_dir:
+        # Busca dinâmica do diretório de treino mais recente modificado
+        candidates = []
+        for b_dir in ["models/runs", "runs/detect/models/runs"]:
+            if os.path.exists(b_dir):
+                subdirs = [os.path.join(b_dir, d) for d in os.listdir(b_dir) if d.startswith("license_plate_detector")]
+                candidates.extend(subdirs)
+        if candidates:
+            def get_mtime(path):
+                csv_p = os.path.join(path, "results.csv")
+                return os.path.getmtime(csv_p) if os.path.exists(csv_p) else os.path.getmtime(path)
+            candidates.sort(key=get_mtime)
+            save_dir = candidates[-1]
+            
+    if not save_dir:
+        save_dir = os.path.join("models", "runs", "license_plate_detector")
         
-    best_weights = os.path.join("models/runs", "license_plate_detector", "weights", "best.pt")
-    yolo_best_weights = os.path.join("runs", "detect", "models", "runs", "license_plate_detector", "weights", "best.pt")
+    results_path = os.path.join(save_dir, "results.csv")
+    best_weights = os.path.join(save_dir, "weights", "best.pt")
     
-    selected_best = None
-    if os.path.exists(best_weights):
-        selected_best = best_weights
-    elif os.path.exists(yolo_best_weights):
-        selected_best = yolo_best_weights
-        
+    selected_csv = results_path if os.path.exists(results_path) else None
+    selected_best = best_weights if os.path.exists(best_weights) else None
+    
     if not selected_best or not selected_csv:
-        print("[MODEL REGISTRY ERROR] Pesos ou CSV de resultados não encontrados. Falha ao registrar modelo.")
+        print(f"[MODEL REGISTRY ERROR] Pesos ou CSV não encontrados em: {save_dir}. Falha ao promover modelo.")
         return
         
     try:
@@ -320,16 +365,16 @@ def register_and_promote_model(model_opt, epochs, img_opt, batch_opt):
             
             # 3. Insere a nova versão como ativa (production)
             cursor.execute("""
-                INSERT INTO model_registry (version, weights_path, map50, precision, recall, loss, status)
-                VALUES (?, ?, ?, ?, ?, ?, 'production')
-            """, (version_name, prod_weights_path, map50, precision, recall, loss))
+                INSERT INTO model_registry (version, weights_path, map50, precision, recall, loss, status, base_model)
+                VALUES (?, ?, ?, ?, ?, ?, 'production', ?)
+            """, (version_name, prod_weights_path, map50, precision, recall, loss, model_opt))
             print(f"🏆 [PROMOVIDO] Modelo {version_name} promovido a PRODUÇÃO com sucesso!")
         else:
             # Insere como modelo inativo ( Challenger rejeitado )
             cursor.execute("""
-                INSERT INTO model_registry (version, weights_path, map50, precision, recall, loss, status)
-                VALUES (?, ?, ?, ?, ?, ?, 'inactive')
-            """, (version_name, version_weights_path, map50, precision, recall, loss))
+                INSERT INTO model_registry (version, weights_path, map50, precision, recall, loss, status, base_model)
+                VALUES (?, ?, ?, ?, ?, ?, 'inactive', ?)
+            """, (version_name, version_weights_path, map50, precision, recall, loss, model_opt))
             print(f"📦 [SALVO COMO BACKUP] Modelo {version_name} registrado como inativo.")
             
         conn.commit()
@@ -355,7 +400,7 @@ if __name__ == "__main__":
     # Aplica o VRAM Guard, RAM Guard & Autotuning dinâmico antes de iniciar o treino
     model_opt, batch_opt, img_opt, workers_opt = vram_guard(args.model, args.batch, args.img_size, args.workers)
         
-    train_yolo(
+    results = train_yolo(
         data_yaml=args.data_yaml,
         epochs=args.epochs,
         img_size=img_opt,
@@ -366,4 +411,5 @@ if __name__ == "__main__":
     )
     
     # Registra o modelo e realiza o autotuning "Champion vs Challenger" de promoção
-    register_and_promote_model(model_opt, args.epochs, img_opt, batch_opt)
+    save_dir_str = str(results.save_dir) if results and hasattr(results, "save_dir") else None
+    register_and_promote_model(model_opt, args.epochs, img_opt, batch_opt, save_dir=save_dir_str)

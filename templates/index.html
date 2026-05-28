@@ -13,31 +13,47 @@
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <div class="app-container">
-        <!-- Header -->
-        <header class="app-header">
-            <div class="logo-area">
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
                 <span class="pulse-dot"></span>
-                <h1>Cérebro ALPR <span>Painel de Controle</span></h1>
+                <h2>Cérebro ALPR</h2>
             </div>
-            <div style="display: flex; gap: 12px; align-items: center;">
-                <a href="/config" class="status-badge" style="text-decoration: none; color: var(--text-primary); border-color: var(--accent-blue); transition: all 0.3s ease; box-shadow: 0 0 10px rgba(59, 130, 246, 0.1);" onmouseover="this.style.boxShadow='0 0 20px rgba(59, 130, 246, 0.35)'; this.style.borderColor='var(--accent-blue)';" onmouseout="this.style.boxShadow='0 0 10px rgba(59, 130, 246, 0.1)';">
-                    <span class="badge-dot" style="background: var(--accent-blue);"></span>
-                    <span class="badge-text" style="font-weight: 600;">Configurar Treino ⚙️</span>
+            
+            <nav class="sidebar-nav">
+                <a href="/" class="nav-item active">
+                    <span class="nav-icon">🖥️</span>
+                    <span>Dashboard</span>
                 </a>
-                <a href="/historico" class="status-badge" style="text-decoration: none; color: var(--text-primary); border-color: var(--accent-purple); transition: all 0.3s ease; box-shadow: 0 0 10px rgba(139, 92, 246, 0.1);" onmouseover="this.style.boxShadow='var(--neon-shadow)'; this.style.borderColor='var(--accent-purple)';" onmouseout="this.style.boxShadow='0 0 10px rgba(139, 92, 246, 0.1)';">
-                    <span class="badge-dot" style="background: var(--accent-purple);"></span>
-                    <span class="badge-text" style="font-weight: 600;">Auditar Placas 🔍</span>
+                <a href="/historico" class="nav-item">
+                    <span class="nav-icon">🔍</span>
+                    <span>Auditar Placas</span>
                 </a>
+                <a href="/config" class="nav-item">
+                    <span class="nav-icon">⚙️</span>
+                    <span>Configurações</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
                 <div class="status-badge" id="training-status">
                     <span class="badge-dot"></span>
                     <span class="badge-text">Conectando...</span>
                 </div>
             </div>
-        </header>
+        </aside>
 
-        <!-- Main Content Layout -->
-        <main class="dashboard-grid">
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header Title -->
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;">
+                <h1 style="font-family: var(--font-heading); font-weight: 800; font-size: 32px; letter-spacing: -0.5px;">Painel de Controle</h1>
+                <p style="color: var(--text-secondary); font-size: 15px;">Monitore o desempenho do YOLO, EasyOCR e audite detecções em tempo real.</p>
+            </div>
+
+            <!-- Main Content Layout -->
+            <div class="dashboard-grid">
             
             <!-- Painel de Métricas (Esquerda) -->
             <section class="panel glassmorphism" id="metrics-panel">
@@ -112,7 +128,7 @@
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
                         <div>
                             <h2 class="panel-title" style="font-size: 22px;">Validador Multimodal</h2>
-                            <p class="panel-subtitle">Selecione o padrão de entrada para teste de inferência ALPR.</p>
+                            <p class="panel-subtitle" style="margin-top: 4px;">Selecione o padrão de entrada para teste de inferência ALPR.</p>
                         </div>
                     </div>
 
@@ -120,7 +136,6 @@
                     <div class="tabs-navigation" style="display: flex; gap: 6px; margin: 12px 0 20px 0; background: rgba(0, 0, 0, 0.2); padding: 5px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.04);">
                         <button class="tab-btn active" data-tab="tab-photo" style="flex: 1; background: var(--accent-blue); border: none; color: #fff; font-family: var(--font-heading); font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; transition: all 0.3s; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">📸 Fotos</button>
                         <button class="tab-btn" data-tab="tab-video" style="flex: 1; background: none; border: none; color: var(--text-secondary); font-family: var(--font-heading); font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; transition: all 0.3s; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">🎥 Vídeo MP4</button>
-                        <button class="tab-btn" data-tab="tab-audio" style="flex: 1; background: none; border: none; color: var(--text-secondary); font-family: var(--font-heading); font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; transition: all 0.3s; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">🎙️ Áudio MP3</button>
                         <button class="tab-btn" data-tab="tab-webrtc" style="flex: 1; background: none; border: none; color: var(--text-secondary); font-family: var(--font-heading); font-weight: 700; font-size: 13px; padding: 10px; cursor: pointer; transition: all 0.3s; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;">📡 Câmera RTC</button>
                     </div>
 
@@ -203,44 +218,7 @@
                         </div>
                     </div>
 
-                    <!-- CONTAINER 3: ÁUDIO (.MP3) -->
-                    <div class="tab-content-pane hidden" id="tab-audio">
-                        <!-- Dropzone de Upload de Áudio -->
-                        <div class="upload-zone" id="audio-drop-zone" style="min-height: 180px;">
-                            <input type="file" id="audio-file-input" accept="audio/mp3,audio/wav,audio/*" hidden>
-                            <div class="upload-icon">🎙️</div>
-                            <p class="upload-prompt">Arraste uma nota de voz soletrada ou clique para selecionar</p>
-                            <p class="upload-sub">Suporta MP3, WAV (Ex: "Alfa Bravo Charlie Um Dois Três Quatro")</p>
-                        </div>
 
-                        <!-- Visualizador do Áudio Decodificado -->
-                        <div class="results-viewer hidden" id="audio-viewer">
-                            <div style="background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.15); padding: 16px; border-radius: 16px; margin-bottom: 20px;">
-                                <h4 style="color: var(--accent-purple); font-size: 13px; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Transcrição Realizada (Speech-to-Text):</h4>
-                                <p id="audio-transcription-text" style="color: #fff; font-size: 15px; font-style: italic; font-weight: 500;">"---"</p>
-                            </div>
-                            
-                            <div class="view-box">
-                                <h4>Placa Decodificada por Mapeamento Fonético</h4>
-                                <div class="plate-card" style="display: flex; gap: 20px; align-items: center; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 16px; margin-top: 10px;">
-                                    <div style="display: flex; flex-direction: column; gap: 4px;">
-                                        <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Decodificação de Voz</span>
-                                        <span id="audio-plate-val" style="font-family: var(--font-heading); font-size: 28px; font-weight: 800; color: #fff;">---</span>
-                                    </div>
-                                    <div id="audio-plate-synth-frame" style="width: 140px; height: 42px; background: #fff; margin-left: auto; border: 1px solid rgba(255,255,255,0.85); box-shadow: 0 4px 15px rgba(0,0,0,0.4); border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
-                                        <img id="audio-plate-synth" src="#" alt="Placa Sintética Voz" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="plate-card" style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center;">
-                                <span style="font-size: 12px; color: var(--text-secondary);">Confiança Acústica do Motor STT:</span>
-                                <span id="audio-conf-val" style="font-size: 14px; font-weight: 700; color: var(--accent-emerald);">0%</span>
-                            </div>
-
-                            <button class="btn btn-reset" id="btn-audio-reset" style="margin-top: 20px;">Processar Outro Áudio</button>
-                        </div>
-                    </div>
 
                     <!-- CONTAINER 4: WEBRTC REAL-TIME STREAM -->
                     <div class="tab-content-pane hidden" id="tab-webrtc">
@@ -282,8 +260,6 @@
             </div>
 
         </main>
-
-
 
     </div>
     

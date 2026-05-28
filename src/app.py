@@ -55,6 +55,12 @@ def init_db():
     except sqlite3.OperationalError:
         pass
         
+    # Adiciona a coluna track_id caso ela não exista
+    try:
+        cursor.execute("ALTER TABLE detections ADD COLUMN track_id INTEGER")
+    except sqlite3.OperationalError:
+        pass
+        
     # Inicializa a tabela de registro de modelos (Model Registry)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS model_registry (
@@ -66,16 +72,21 @@ def init_db():
             precision REAL,
             recall REAL,
             loss REAL,
-            status TEXT DEFAULT 'inactive'
+            status TEXT DEFAULT 'inactive',
+            base_model TEXT
         )
     """)
-    
+    try:
+        cursor.execute("ALTER TABLE model_registry ADD COLUMN base_model TEXT")
+    except sqlite3.OperationalError:
+        pass
+        
     # Registra o modelo inicial de produção padrão se a tabela estiver vazia
     cursor.execute("SELECT COUNT(*) FROM model_registry")
     if cursor.fetchone()[0] == 0:
         cursor.execute("""
-            INSERT INTO model_registry (version, weights_path, map50, precision, recall, loss, status)
-            VALUES ('v1.0.0-base', 'models/production/license_plate_yolo.pt', 0.9421, 0.9582, 0.9124, 0.3214, 'production')
+            INSERT INTO model_registry (version, weights_path, map50, precision, recall, loss, status, base_model)
+            VALUES ('v1.0.0-base', 'models/production/license_plate_yolo.pt', 0.9421, 0.9582, 0.9124, 0.3214, 'production', 'yolov8n.pt')
         """)
         
     conn.commit()
@@ -83,14 +94,112 @@ def init_db():
 
 init_db()
 
-def log_detection_to_db(source_type, crop_path, detected_text, ocr_conf, snapshot_path=None):
+def log_detection_to_db(source_type, crop_path, detected_text, ocr_conf, snapshot_path=None, track_id=None):
     try:
         conn = sqlite3.connect(DATABASE_PATH)
         cursor = conn.cursor()
+        
+        # 1. COALESCIMENTO E MELHORIA CONTÍNUA POR TRACK_ID (para vídeos)
+        if track_id is not None and source_type == "video":
+            cursor.execute("""
+                SELECT id, ocr_conf, detected_text, status 
+                FROM detections 
+                WHERE track_id = ? AND source_type = 'video' AND datetime(timestamp) >= datetime('now', '-60 seconds')
+                ORDER BY timestamp DESC LIMIT 1
+            """, (track_id,))
+            recent_track = cursor.fetchone()
+            
+            if recent_track:
+                row_id, old_conf, old_text, status = recent_track
+                
+                # Critério de melhoria: prioriza placas de comprimento ideal (7) e maior confiança
+                len_new = len(detected_text)
+                len_old = len(old_text)
+                
+                should_update = False
+                if len_new == 7 and len_old < 7:
+                    should_update = True
+                elif len_new == len_old and ocr_conf > old_conf:
+                    should_update = True
+                elif len_new == 7 and len_old == 7 and ocr_conf > old_conf:
+                    # Se ambas são de tamanho 7, mas a nova tem confiança maior, atualiza a foto e o texto!
+                    should_update = True
+                    
+                if should_update:
+                    cursor.execute("""
+                        UPDATE detections 
+                        SET detected_text = ?, ocr_conf = ?, crop_path = ?, snapshot_path = ?, timestamp = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    """, (detected_text, ocr_conf, crop_path, snapshot_path, row_id))
+                    print(f"[MLOps Dynamic Upgrade] Placa do Veículo #{track_id} atualizada de '{old_text}' ({old_conf:.2f}) para melhor leitura '{detected_text}' ({ocr_conf:.2f}). Imagem de auditoria atualizada!")
+                else:
+                    cursor.execute("""
+                        UPDATE detections 
+                        SET timestamp = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    """, (row_id,))
+                conn.commit()
+                conn.close()
+                return
+                
+        # 2. COALESCIMENTO TEMPORAL PADRÃO (Debounce por texto para fotos)
         cursor.execute("""
-            INSERT INTO detections (source_type, crop_path, detected_text, ocr_conf, snapshot_path)
-            VALUES (?, ?, ?, ?, ?)
-        """, (source_type, crop_path, detected_text, ocr_conf, snapshot_path))
+            SELECT id, ocr_conf, status 
+            FROM detections 
+            WHERE detected_text = ? AND datetime(timestamp) >= datetime('now', '-20 seconds')
+            ORDER BY timestamp DESC LIMIT 1
+        """, (detected_text,))
+        recent = cursor.fetchone()
+        
+        if recent:
+            row_id, old_conf, status = recent
+            # Se a nova leitura tiver maior confiança, atualiza a imagem e o índice de confiança
+            if ocr_conf > old_conf:
+                cursor.execute("""
+                    UPDATE detections 
+                    SET ocr_conf = ?, crop_path = ?, snapshot_path = ?, timestamp = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                """, (ocr_conf, crop_path, snapshot_path, row_id))
+            else:
+                cursor.execute("""
+                    UPDATE detections 
+                    SET timestamp = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                """, (row_id,))
+            conn.commit()
+            conn.close()
+            print(f"[MLOps Debounce] Duplicata temporal evitada para placa '{detected_text}'. Registro existente atualizado.")
+            return
+            
+        # 3. HERANÇA DE VALIDAÇÃO (Validation Inheritance):
+        # Se um humano já auditou e validou essa placa antes, herda a aprovação ou correção de forma inteligente!
+        cursor.execute("""
+            SELECT status, corrected_text 
+            FROM detections 
+            WHERE (detected_text = ? OR corrected_text = ?) AND status IN ('approved', 'corrected')
+            ORDER BY timestamp DESC LIMIT 1
+        """, (detected_text, detected_text))
+        validated = cursor.fetchone()
+        
+        status_to_insert = "pending"
+        corrected_to_insert = None
+        
+        if validated:
+            prev_status, prev_corrected = validated
+            if prev_status == "approved":
+                status_to_insert = "approved"
+                print(f"[MLOps Autopromote] Placa '{detected_text}' foi pré-aprovada com base em validação humana anterior.")
+            elif prev_status == "corrected" and prev_corrected:
+                status_to_insert = "corrected"
+                corrected_to_insert = prev_corrected
+                print(f"[MLOps Autocorrect] Placa '{detected_text}' auto-corrigida para '{prev_corrected}' com base no histórico humano.")
+                
+        # 4. Grava o novo registro consolidado no banco de dados MLOps
+        cursor.execute("""
+            INSERT INTO detections (source_type, crop_path, detected_text, corrected_text, ocr_conf, snapshot_path, status, track_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (source_type, crop_path, detected_text, corrected_to_insert, ocr_conf, snapshot_path, status_to_insert, track_id))
+        
         conn.commit()
         conn.close()
     except Exception as e:
@@ -131,10 +240,23 @@ def get_metrics():
         except (psutil.NoSuchProcess, proc.AccessDenied, proc.ZombieProcess):
             pass
             
-    # 2. Caminhos para logs do YOLO
-    results_path = os.path.join("models", "runs", "license_plate_detector", "results.csv")
-    yolo_default_path = os.path.join("runs", "detect", "models", "runs", "license_plate_detector", "results.csv")
-    args_path = os.path.join("runs", "detect", "models", "runs", "license_plate_detector", "args.yaml")
+    # 2. Localiza dinamicamente a pasta de treino mais recente baseada no tempo de modificação do results.csv ou do próprio diretório
+    active_folder = "license_plate_detector"
+    candidates = []
+    for b_dir in ["models/runs", "runs/detect/models/runs"]:
+        if os.path.exists(b_dir):
+            subdirs = [os.path.join(b_dir, d) for d in os.listdir(b_dir) if d.startswith("license_plate_detector")]
+            candidates.extend(subdirs)
+    if candidates:
+        def get_mtime(path):
+            csv_p = os.path.join(path, "results.csv")
+            return os.path.getmtime(csv_p) if os.path.exists(csv_p) else os.path.getmtime(path)
+        candidates.sort(key=get_mtime)
+        active_folder = os.path.basename(candidates[-1])
+        
+    results_path = os.path.join("models", "runs", active_folder, "results.csv")
+    yolo_default_path = os.path.join("runs", "detect", "models", "runs", active_folder, "results.csv")
+    args_path = os.path.join("runs", "detect", "models", "runs", active_folder, "args.yaml")
     
     selected_path = None
     if os.path.exists(results_path):
@@ -285,54 +407,6 @@ def predict():
             import traceback
             traceback.print_exc()
             return jsonify({"error": f"Erro interno no processamento: {str(e)}"}), 500
-
-@app.route("/api/audio_predict", methods=["POST"])
-def audio_predict():
-    """
-    Recebe um arquivo de áudio (.mp3 ou .wav), executa o processador fonético de Speech-to-Text
-    e retorna a placa decodificada, confiança e transcrição das palavras faladas.
-    """
-    if "audio" not in request.files:
-        return jsonify({"error": "Nenhum arquivo de áudio enviado."}), 400
-        
-    file = request.files["audio"]
-    if file.filename == "":
-        return jsonify({"error": "Nenhum arquivo selecionado."}), 400
-        
-    if file:
-        filename = secure_filename(file.filename)
-        input_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-        file.save(input_path)
-        
-        try:
-            from audio_processor import transcribe_audio_to_plate
-            from pipeline_alpr import draw_synthetic_plate
-            
-            # Executa a transcrição de voz para placa
-            plate_text, ocr_conf, transcription = transcribe_audio_to_plate(input_path)
-            
-            # Gera imagem sintética da placa identificada por voz
-            synth_img = draw_synthetic_plate(plate_text)
-            synth_filename = f"audio_synth_{filename}.jpg"
-            synth_path = os.path.join(app.config["OUTPUT_FOLDER"], synth_filename)
-            cv2.imwrite(synth_path, synth_img)
-            
-            # Salva o arquivo de áudio como representação do crop e loga no SQLite
-            log_detection_to_db("audio", f"/static/uploads/{filename}", plate_text, ocr_conf, snapshot_path=f"/static/output/{synth_filename}")
-            
-            return jsonify({
-                "success": True,
-                "detected_text": plate_text,
-                "ocr_conf": ocr_conf,
-                "transcription": transcription,
-                "synthetic_url": f"/static/output/{synth_filename}"
-            })
-            
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            return jsonify({"error": f"Erro no processamento do áudio: {str(e)}"}), 500
-
 @app.route("/api/predict_frame", methods=["POST"])
 def predict_frame():
     """
@@ -478,11 +552,15 @@ def gen_video_frames(video_path):
     last_known_plates = {}
     cap = cv2.VideoCapture(video_path)
     
-    # Roda a inferência frame a frame. A RTX 5090 processa isso de forma extremamente rápida!
-    while cap.isOpened():
+    # Roda a inferência frame a frame em loop infinito. A RTX 5090 processa isso de forma extremamente rápida!
+    while True:
         ret, frame = cap.read()
         if not ret:
-            break
+            # Reseta o vídeo para o início para looping contínuo
+            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            ret, frame = cap.read()
+            if not ret:
+                break
             
         # Executa o tracking nativo de veículos do YOLO
         results = vehicle_model.track(frame, persist=True, verbose=False)
@@ -499,7 +577,9 @@ def gen_video_frames(video_path):
                     
                     # Desenha a caixa azul no veículo
                     cv2.rectangle(frame, (vx1, vy1), (vx2, vy2), (255, 120, 0), 2)
-                    v_label = f"ID #{track_id}: VEICULO"
+                    class_names = {2: "CARRO", 3: "MOTO", 5: "ONIBUS", 7: "CAMINHAO"}
+                    vehicle_type = class_names.get(cls, "VEICULO")
+                    v_label = f"ID #{track_id}: {vehicle_type}"
                     cv2.putText(frame, v_label, (vx1 + 5, vy1 + 20), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 120, 0), 2, cv2.LINE_AA)
                     
                     # Recorta a área do veículo para buscar a placa
@@ -514,8 +594,8 @@ def gen_video_frames(video_path):
                         for p_box in plate_results[0].boxes:
                             plate_conf = float(p_box.conf[0])
                             
-                            # Filtro 1: Exige confiança mínima do YOLO na placa (> 0.45) para evitar falsos positivos em grades/texturas
-                            if plate_conf < 0.45:
+                            # Filtro 1: Exige confiança do YOLO na placa (reduzido para 0.25 para capturar placas distantes e anguladas antes/depois da folhagem)
+                            if plate_conf < 0.25:
                                 continue
                                 
                             px1, py1, px2, py2 = p_box.xyxy[0].cpu().numpy().astype(int)
@@ -558,11 +638,17 @@ def gen_video_frames(video_path):
                                     plate_text = heuristic_correct_plate(valid_texts[0][0])
                                     ocr_conf = valid_texts[0][1]
                                     
-                                    # Filtro 2: Filtro sintático e de confiança (comprimento entre 6 e 8 e confiança > 0.40)
-                                    if ocr_conf >= 0.40 and 6 <= len(plate_text) <= 8:
+                                    # Filtro 2: Filtro sintático e de confiança (reduzido para 0.20 para capturar leituras parciais ou distantes e depois aprimorá-las)
+                                    if ocr_conf >= 0.20 and 6 <= len(plate_text) <= 8:
                                         plate_found = True
-                                        # Atualiza a persistência temporal
-                                        last_known_plates[track_id] = (ax1, ay1, ax2, ay2, plate_text)
+                                        # Atualiza a persistência temporal proporcional ao tamanho do veículo
+                                        v_w = float(max(1, vx2 - vx1))
+                                        v_h = float(max(1, vy2 - vy1))
+                                        rel_x1 = (ax1 - vx1) / v_w
+                                        rel_y1 = (ay1 - vy1) / v_h
+                                        rel_x2 = (ax2 - vx1) / v_w
+                                        rel_y2 = (ay2 - vy1) / v_h
+                                        last_known_plates[track_id] = (rel_x1, rel_y1, rel_x2, rel_y2, plate_text)
                                         
                                         # Máquina de estados ALPR: Evita que uma placa de 7 letras seja substituída por um frame cortado de 6 letras
                                         existing = video_detections.get(track_id)
@@ -606,19 +692,21 @@ def gen_video_frames(video_path):
                                             }
                                             
                                             # Grava a detecção consolidada do vídeo no banco SQLite do Cérebro ALPR com o snapshot!
-                                            log_detection_to_db("video", f"/static/output/{crop_filename}", plate_text, ocr_conf, snapshot_path=f"/static/output/{snapshot_filename}")
+                                            log_detection_to_db("video", f"/static/output/{crop_filename}", plate_text, ocr_conf, snapshot_path=f"/static/output/{snapshot_filename}", track_id=int(track_id))
                                             
                     # FALLBACK DE SUAVIZAÇÃO: Se a placa sumiu temporariamente neste frame devido a movimento/desfoque,
-                    # mas o veículo já foi lido antes, redesenha a caixa a partir do último estado conhecido
+                    # mas o veículo já foi lido antes, redesenha a caixa calculando a posição proporcional
                     if not plate_found and track_id in last_known_plates:
-                        ax1, ay1, ax2, ay2, plate_text = last_known_plates[track_id]
-                        # Garante que a placa persistida ainda esteja contida na caixa atual do carro
-                        if vx1 <= ax1 <= vx2 and vy1 <= ay1 <= vy2:
-                            plate_found = True
+                        rel_x1, rel_y1, rel_x2, rel_y2, plate_text = last_known_plates[track_id]
+                        v_w = vx2 - vx1
+                        v_h = vy2 - vy1
+                        ax1 = vx1 + int(rel_x1 * v_w)
+                        ay1 = vy1 + int(rel_y1 * v_h)
+                        ax2 = vx1 + int(rel_x2 * v_w)
+                        ay2 = vy1 + int(rel_y2 * v_h)
+                        plate_found = True
                             
                     if plate_found:
-                        # Recupera as coordenadas estáveis
-                        ax1, ay1, ax2, ay2, plate_text = last_known_plates[track_id]
                         cv2.rectangle(frame, (ax1, ay1), (ax2, ay2), (0, 255, 0), 2)
                         label = f"PLACA: {plate_text}"
                         cv2.rectangle(frame, (ax1, ay1 - 22), (ax1 + len(label)*11, ay1), (0, 255, 0), -1)
@@ -834,54 +922,54 @@ def optimize_hardware():
         vram_gb = 32.0
         gpu_available = True
         
-    # 4. Determina valores otimizados com dupla salvaguarda (VRAM + RAM do WSL)
+    # 4. Determina valores otimizados com dupla salvaguarda e os novos modelos Flagship (YOLO26) e Consolidado (YOLO11)
     if gpu_available and vram_gb >= 23.5:
-        # GPU Top de Linha (ex: RTX 5090 ou 4090)
+        # GPU Ultra-Premium (ex: RTX 5090 com 32GB VRAM ou RTX 4090 com 24GB)
         if is_wsl or total_ram_gb < 24.0:
-            # WSL restringe a RAM disponível. Recomendamos YOLOv8l.pt (Large) com lote e workers seguros.
+            # WSL restringe a RAM disponível. Recomendamos o novíssimo YOLO26 Large (yolo26l.pt) - NMS-Free com STAL
             recommendation = {
-                "model": "yolov8l.pt", 
-                "epochs": 40,
-                "batch_size": 16, # Lote seguro para evitar pico de VRAM e swap
-                "img_size": 640, # Padrão industrial ideal
-                "workers": min(cpu_cores, 4), # Evita explosão de processos trabalhadores no WSL
+                "model": "yolo26l.pt", 
+                "epochs": 50,
+                "batch_size": 16, # Lote seguro e veloz para o dataloader do WSL
+                "img_size": 800, # Resolução ampliada premium para detecção perfeita à distância
+                "workers": min(cpu_cores, 4), # Evita estouro de swap de RAM no WSL
                 "no_half": False,
                 "hardware_detected": f"{gpu_name} ({vram_gb:.1f} GB VRAM) [WSL Detectado | RAM: {total_ram_gb:.1f} GB]",
-                "profile": "Elite (WSL / Salvaguarda Ativa)"
+                "profile": "Elite Flagship (WSL / Acurácia Distante Segura)"
             }
         else:
-            # Linux Nativo com RAM abundante
+            # Linux Nativo com RAM abundante. Recomendamos o topo da cadeia: YOLO26 X-Large (yolo26x.pt)
             recommendation = {
-                "model": "yolov8x.pt", # Modelo de elite X-Large
-                "epochs": 50,
-                "batch_size": 32, # Lote excelente
-                "img_size": 640,
+                "model": "yolo26x.pt", 
+                "epochs": 60,
+                "batch_size": 32,
+                "img_size": 960, # Definição máxima para o STAL capturar placas muito longínquas
                 "workers": min(cpu_cores, 6),
                 "no_half": False,
                 "hardware_detected": f"{gpu_name} ({vram_gb:.1f} GB VRAM)",
-                "profile": "Elite (Desempenho Extremo)"
+                "profile": "Elite Flagship (Desempenho Extremo)"
             }
     elif gpu_available and 10.0 <= vram_gb < 23.5:
-        # GPU de Alta Performance (ex: RTX 4070 / 4080)
+        # GPU de Alta Performance (ex: RTX 4070 / 4080 / 3080)
         if is_wsl or total_ram_gb < 16.0:
             recommend = {
-                "model": "yolov8m.pt", # Rebaixa para Medium em ambiente restrito para estabilidade
-                "epochs": 30,
+                "model": "yolo26m.pt", # YOLO26 Medium equilibrado
+                "epochs": 40,
                 "batch_size": 16,
                 "img_size": 640,
                 "workers": min(cpu_cores, 2),
                 "no_half": False,
-                "profile": "Alta Performance (WSL / RAM Segura)"
+                "profile": "Alta Performance (WSL / Equilibrado)"
             }
         else:
             recommend = {
-                "model": "yolov8l.pt",
+                "model": "yolo26l.pt",
                 "epochs": 50,
                 "batch_size": 16,
-                "img_size": 640,
+                "img_size": 800,
                 "workers": min(cpu_cores, 4),
                 "no_half": False,
-                "profile": "Alta Performance"
+                "profile": "Alta Performance (Acurácia Distante)"
             }
         recommendation = {
             **recommend,
@@ -891,38 +979,38 @@ def optimize_hardware():
         # GPU Intermediária (ex: RTX 3060 / 4060)
         workers_val = min(cpu_cores, 2) if (is_wsl or total_ram_gb < 12.0) else min(cpu_cores, 4)
         recommendation = {
-            "model": "yolov8m.pt",
+            "model": "yolo26s.pt", # YOLO26 Small - ideal para manter FPS alto e ler placas pequenas
             "epochs": 30,
             "batch_size": 16,
             "img_size": 640,
             "workers": workers_val,
             "no_half": False,
             "hardware_detected": f"{gpu_name} ({vram_gb:.1f} GB VRAM)" + (f" [WSL | RAM: {total_ram_gb:.1f} GB]" if is_wsl else ""),
-            "profile": "Intermediário (WSL / RAM Segura)" if is_wsl else "Intermediário"
+            "profile": "Intermediário (WSL / Acurácia Ativa)" if is_wsl else "Intermediário"
         }
     elif gpu_available and vram_gb < 5.5:
         # GPU de Entrada / VRAM Baixa
         recommendation = {
-            "model": "yolov8s.pt",
+            "model": "yolo26n.pt", # YOLO26 Nano
             "epochs": 20,
             "batch_size": 8,
             "img_size": 640,
             "workers": 2,
             "no_half": False,
             "hardware_detected": f"{gpu_name} ({vram_gb:.1f} GB VRAM)" + (f" [WSL | RAM: {total_ram_gb:.1f} GB]" if is_wsl else ""),
-            "profile": "Econômico (VRAM Baixa)"
+            "profile": "Econômico (YOLO26 Nano)"
         }
     else:
         # Apenas CPU
         recommendation = {
-            "model": "yolov8n.pt",
+            "model": "yolo26n.pt",
             "epochs": 10,
             "batch_size": 4,
             "img_size": 320,
             "workers": 2,
             "no_half": True,
             "hardware_detected": f"Apenas CPU ({cpu_cores} núcleos)" + (f" [WSL | RAM: {total_ram_gb:.1f} GB]" if is_wsl else ""),
-            "profile": "CPU Fallback"
+            "profile": "CPU Fallback (YOLO26 Nano)"
         }
         
     return jsonify(recommendation)
@@ -1000,7 +1088,7 @@ def get_model_history():
         conn = sqlite3.connect(DATABASE_PATH)
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT id, timestamp, version, weights_path, map50, precision, recall, loss, status
+            SELECT id, timestamp, version, weights_path, map50, precision, recall, loss, status, base_model
             FROM model_registry
             ORDER BY timestamp DESC
         """)
@@ -1009,6 +1097,15 @@ def get_model_history():
         
         models = []
         for r in rows:
+            b_model = r[9]
+            if not b_model:
+                # Se o base_model for nulo/vazio, tenta extrair da versão (ex: v_20260528_113032_yolov8l -> yolov8l.pt)
+                parts = r[2].split("_")
+                if len(parts) >= 4:
+                    b_model = parts[-1] + ".pt"
+                else:
+                    b_model = "yolov8n.pt" # Fallback padrão
+                    
             models.append({
                 "id": r[0],
                 "timestamp": r[1],
@@ -1018,7 +1115,8 @@ def get_model_history():
                 "precision": r[5],
                 "recall": r[6],
                 "loss": r[7],
-                "status": r[8]
+                "status": r[8],
+                "base_model": b_model
             })
         return jsonify(models)
     except Exception as e:

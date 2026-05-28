@@ -459,89 +459,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // ==========================================================================
-    // 🎙️ NOTAS DE ÁUDIO (.MP3) HANDLERS
+    // 📡 PIPELINE WEBRTC REAL-TIME STREAM (WEBCAM INGESTION)
     // ==========================================================================
-    const audioDropZone = document.getElementById("audio-drop-zone");
-    const audioFileInput = document.getElementById("audio-file-input");
-    const audioViewer = document.getElementById("audio-viewer");
-    const audioTranscriptionText = document.getElementById("audio-transcription-text");
-    const audioPlateVal = document.getElementById("audio-plate-val");
-    const audioPlateSynth = document.getElementById("audio-plate-synth");
-    const audioConfVal = document.getElementById("audio-conf-val");
-    const btnAudioReset = document.getElementById("btn-audio-reset");
-
-    audioDropZone.addEventListener("click", () => audioFileInput.click());
-
-    audioDropZone.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        audioDropZone.classList.add("dragover");
-    });
-
-    audioDropZone.addEventListener("dragleave", () => {
-        audioDropZone.classList.remove("dragover");
-    });
-
-    audioDropZone.addEventListener("drop", (e) => {
-        e.preventDefault();
-        audioDropZone.classList.remove("dragover");
-        if (e.dataTransfer.files.length > 0) {
-            handleAudioSelect(e.dataTransfer.files[0]);
-        }
-    });
-
-    audioFileInput.addEventListener("change", () => {
-        if (audioFileInput.files.length > 0) {
-            handleAudioSelect(audioFileInput.files[0]);
-        }
-    });
-
-    function handleAudioSelect(file) {
-        if (!file.type.startsWith("audio/") && !file.name.endsWith(".mp3") && !file.name.endsWith(".wav")) {
-            alert("Por favor, selecione apenas arquivos de áudio (.mp3 ou .wav)!");
-            return;
-        }
-
-        // Troca dropzone pelo visualizador com loader
-        audioDropZone.classList.add("hidden");
-        audioViewer.classList.remove("hidden");
-        audioTranscriptionText.textContent = "Processando arquivo acústico neural (STT)...";
-        audioPlateVal.textContent = "---";
-        audioPlateSynth.src = "";
-        audioConfVal.textContent = "0%";
-
-        const formData = new FormData();
-        formData.append("audio", file);
-
-        fetch("/api/audio_predict", {
-            method: "POST",
-            body: formData
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.error) {
-                alert(data.error);
-                resetAudioPlayground();
-            } else {
-                audioTranscriptionText.textContent = `"${data.transcription}"`;
-                audioPlateVal.textContent = data.detected_text;
-                audioPlateSynth.src = data.synthetic_url;
-                audioConfVal.textContent = `${(data.ocr_conf * 100).toFixed(0)}%`;
-            }
-        })
-        .catch(err => {
-            console.error("Erro no áudio:", err);
-            alert("Erro de comunicação com o decodificador de áudio.");
-            resetAudioPlayground();
-        });
-    }
-
-    function resetAudioPlayground() {
-        audioDropZone.classList.remove("hidden");
-        audioViewer.classList.add("hidden");
-        audioFileInput.value = "";
-    }
-
-    btnAudioReset.addEventListener("click", resetAudioPlayground);
 
     // ==========================================================================
     // 📡 PIPELINE WEBRTC REAL-TIME STREAM (WEBCAM INGESTION)
@@ -674,8 +593,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const auditGrid = document.getElementById("audit-grid");
     const auditFilter = document.getElementById("audit-filter");
 
-    async function loadAuditHistory() {
+    async function loadAuditHistory(isAutomatic = false) {
         if (!auditGrid || !auditFilter) return;
+        if (isAutomatic) {
+            const isEditing = Array.from(document.querySelectorAll('#audit-grid input[id^="input-"]')).some(input => {
+                const parent = input.closest('div');
+                return parent && !parent.classList.contains('hidden');
+            });
+            if (isEditing) return;
+        }
         try {
             const res = await fetch("/api/history");
             if (!res.ok) return;
@@ -836,9 +762,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Poll metrics every 15 seconds to see training progress
     setInterval(loadMetrics, 15000);
     
-    // Atualiza histórico a cada 5 segundos para refletir novas detecções do vídeo/imagem
+    // Atualiza histórico a cada 5 segundos de forma automática (respeita edição ativa)
     if (auditGrid && auditFilter) {
-        setInterval(loadAuditHistory, 5000);
+        setInterval(() => loadAuditHistory(true), 5000);
     }
 });
 

@@ -204,24 +204,47 @@
     </style>
 </head>
 <body>
-    <div class="config-container">
-        <!-- Navegação de Volta -->
-        <a href="/" class="back-nav">← Voltar para o Painel de Controle</a>
-
-        <!-- Header -->
-        <header class="app-header" style="padding: 20px 32px;">
-            <div class="logo-area">
-                <span class="pulse-dot" style="background-color: var(--accent-purple); box-shadow: 0 0 10px var(--accent-purple);"></span>
-                <h1>Cérebro ALPR <span>Configurações de Treino & MLOps</span></h1>
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <span class="pulse-dot"></span>
+                <h2>Cérebro ALPR</h2>
             </div>
-            <div class="status-badge" id="train-indicator" style="border-color: var(--text-secondary);">
-                <span class="badge-dot" id="train-indicator-dot" style="background: var(--text-secondary);"></span>
-                <span class="badge-text" id="train-indicator-text" style="color: var(--text-secondary);">Pronto</span>
+            
+            <nav class="sidebar-nav">
+                <a href="/" class="nav-item">
+                    <span class="nav-icon">🖥️</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="/historico" class="nav-item">
+                    <span class="nav-icon">🔍</span>
+                    <span>Auditar Placas</span>
+                </a>
+                <a href="/config" class="nav-item active">
+                    <span class="nav-icon">⚙️</span>
+                    <span>Configurações</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="status-badge" id="train-indicator">
+                    <span class="badge-dot" id="train-indicator-dot"></span>
+                    <span class="badge-text" id="train-indicator-text">Pronto</span>
+                </div>
             </div>
-        </header>
+        </aside>
 
-        <!-- Grade Principal MLOps -->
-        <div class="mlops-grid">
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header Title -->
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;">
+                <h1 style="font-family: var(--font-heading); font-weight: 800; font-size: 32px; letter-spacing: -0.5px;">Configurações & MLOps</h1>
+                <p style="color: var(--text-secondary); font-size: 15px;">Configure hiperparâmetros do YOLO, execute autotuning e gerencie o histórico de modelos.</p>
+            </div>
+
+            <!-- Grade Principal MLOps -->
+            <div class="mlops-grid">
             
             <!-- Coluna da Esquerda: Painel de Controle e Parâmetros -->
             <section class="panel glassmorphism" style="gap: 16px;">
@@ -238,6 +261,27 @@
                     🚀 Detectar Hardware & Otimizar Parâmetros
                 </button>
 
+                <!-- Card Dinâmico de Progresso do Treinamento Ativo -->
+                <div id="active-train-progress-card" class="hidden" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); padding: 16px; border-radius: 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #f59e0b; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px;">
+                            <span class="badge-dot" style="background: #f59e0b; box-shadow: 0 0 10px #f59e0b; width: 8px; height: 8px; border-radius: 50%; display: inline-block; animation: pulse 1.2s infinite;"></span>
+                            Treinamento em Andamento...
+                        </span>
+                        <span id="progress-epochs-text" style="color: #fff; font-size: 13px; font-weight: 600; font-family: var(--font-heading);">Época 0 / 50</span>
+                    </div>
+                    
+                    <!-- Barra de Progresso Físico -->
+                    <div style="width: 100%; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden;">
+                        <div id="progress-bar-fill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d97706); border-radius: 4px; transition: width 0.4s ease;"></div>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary);">
+                        <span>Progresso Geral do Modelo</span>
+                        <span id="progress-percent-text">0%</span>
+                    </div>
+                </div>
+
                 <form id="train-form" style="display: flex; flex-direction: column;">
                     
                     <div class="form-group">
@@ -248,6 +292,16 @@
                             <option value="yolov8m.pt">YOLOv8 Medium (yolov8m.pt) - Equilibrado [25.9 MB]</option>
                             <option value="yolov8l.pt">YOLOv8 Large (yolov8l.pt) - Altíssima Acurácia [43.7 MB]</option>
                             <option value="yolov8x.pt">YOLOv8 X-Large (yolov8x.pt) - Modelo de Elite [68.2 MB]</option>
+                            <option value="yolo11n.pt">YOLO11 Nano (yolo11n.pt) - Compacto e Ágil [5.5 MB]</option>
+                            <option value="yolo11s.pt">YOLO11 Small (yolo11s.pt) - Rápido e Preciso [9.8 MB]</option>
+                            <option value="yolo11m.pt">YOLO11 Medium (yolo11m.pt) - Médio de Alta Eficiência [21.5 MB]</option>
+                            <option value="yolo11l.pt">YOLO11 Large (yolo11l.pt) - Altamente Consolidado [39.0 MB]</option>
+                            <option value="yolo11x.pt">YOLO11 X-Large (yolo11x.pt) - Alternativa de Elite Consolidada [62.1 MB]</option>
+                            <option value="yolo26n.pt">YOLO26 Nano (yolo26n.pt) - NMS-Free & Aceleração CPU [5.9 MB]</option>
+                            <option value="yolo26s.pt">YOLO26 Small (yolo26s.pt) - Otimizado para Objetos Pequenos [10.3 MB]</option>
+                            <option value="yolo26m.pt">YOLO26 Medium (yolo26m.pt) - Equilibrado de Nova Geração [23.1 MB]</option>
+                            <option value="yolo26l.pt">YOLO26 Large (yolo26l.pt) - Acurácia Premium Distante [41.2 MB]</option>
+                            <option value="yolo26x.pt">YOLO26 X-Large (yolo26x.pt) - Elite de Última Geração (Jan/2026) [64.8 MB]</option>
                         </select>
                     </div>
 
@@ -314,6 +368,7 @@
                             <tr>
                                 <th>Data/Hora</th>
                                 <th>Versão</th>
+                                <th>Modelo Base</th>
                                 <th>mAP50</th>
                                 <th>Precisão</th>
                                 <th>Recall</th>
@@ -323,7 +378,7 @@
                         </thead>
                         <tbody id="registry-table-body">
                             <tr>
-                                <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 40px;">
+                                <td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 40px;">
                                     Carregando histórico do registro...
                                 </td>
                             </tr>
@@ -333,6 +388,7 @@
             </section>
 
         </div>
+        </main>
     </div>
 
     <script>
@@ -345,6 +401,12 @@
             const trainInd = document.getElementById("train-indicator");
             const trainIndDot = document.getElementById("train-indicator-dot");
             const trainIndText = document.getElementById("train-indicator-text");
+
+            // Elementos de Progresso Ativo
+            const activeTrainCard = document.getElementById("active-train-progress-card");
+            const progressEpochsText = document.getElementById("progress-epochs-text");
+            const progressBarFill = document.getElementById("progress-bar-fill");
+            const progressPercentText = document.getElementById("progress-percent-text");
 
             // Elementos do Form
             const elModel = document.getElementById("model");
@@ -366,7 +428,7 @@
                     if (data.length === 0) {
                         tableBody.innerHTML = `
                             <tr>
-                                <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 40px;">
+                                <td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 40px;">
                                     Nenhum modelo registrado no banco ainda.
                                 </td>
                             </tr>
@@ -395,9 +457,14 @@
                             }
                         }
                         
+                        // Formata o nome do modelo base de forma premium (ex: yolo26x.pt -> YOLO26 X-Large)
+                        let baseModelDisplay = item.base_model || "yolov8n.pt";
+                        baseModelDisplay = baseModelDisplay.replace(".pt", "").toUpperCase();
+                        
                         tr.innerHTML = `
                             <td style="font-weight: 500;">${dateStr}</td>
                             <td style="font-family: var(--font-heading); font-weight: 700;">${item.version}</td>
+                            <td style="font-weight: 600; color: #fff;">${baseModelDisplay}</td>
                             <td style="font-weight: 600; color: var(--accent-emerald);">${(item.map50 * 100).toFixed(2)}%</td>
                             <td>${(item.precision * 100).toFixed(1)}%</td>
                             <td>${(item.recall * 100).toFixed(1)}%</td>
@@ -466,8 +533,17 @@
                         trainIndDot.style.background = "#f59e0b";
                         trainIndDot.style.boxShadow = "0 0 10px #f59e0b";
                         trainIndDot.style.animation = "pulse 1.2s infinite";
-                        trainIndText.textContent = `Treinando (${data.percent_complete}% Concluído)`;
+                        
+                        // Atualiza a sidebar com informações completas
+                        const totalEpochsVal = data.total_epochs || 50;
+                        trainIndText.textContent = `Treinando (Época ${data.epochs_run}/${totalEpochsVal} - ${data.percent_complete}%)`;
                         trainIndText.style.color = "#f59e0b";
+                        
+                        // Atualiza e exibe o painel de progresso na tela
+                        if (activeTrainCard) activeTrainCard.classList.remove("hidden");
+                        if (progressEpochsText) progressEpochsText.textContent = `Época ${data.epochs_run} / ${totalEpochsVal}`;
+                        if (progressBarFill) progressBarFill.style.width = `${data.percent_complete}%`;
+                        if (progressPercentText) progressPercentText.textContent = `${data.percent_complete}%`;
                         
                         btnStart.disabled = true;
                         btnStart.style.opacity = "0.5";
@@ -481,6 +557,9 @@
                         trainIndDot.style.animation = "none";
                         trainIndText.textContent = "Pronto / Ocioso";
                         trainIndText.style.color = "var(--text-secondary)";
+                        
+                        // Oculta o painel de progresso na tela
+                        if (activeTrainCard) activeTrainCard.classList.add("hidden");
                         
                         btnStart.disabled = false;
                         btnStart.style.opacity = "1";

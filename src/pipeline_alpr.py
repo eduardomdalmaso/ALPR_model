@@ -249,25 +249,63 @@ def run_alpr_on_image(image_path, yolo_model_path="models/production/license_pla
             # Detecta placa no recorte do veículo
             plate_results = plate_model(vehicle_crop, verbose=False)
             if plate_results and plate_results[0].boxes:
-                for p_box in plate_results[0].boxes:
+                # Deduplica caixas sobrepostas da mesma placa (NMS manual simples e robusto)
+                sorted_boxes = sorted(plate_results[0].boxes, key=lambda b: float(b.conf[0]), reverse=True)
+                kept_boxes = []
+                for p_box in sorted_boxes:
                     px1, py1, px2, py2 = p_box.xyxy[0].cpu().numpy().astype(int)
-                    plate_conf = float(p_box.conf[0])
-                    
-                    # Converte coordenadas para absolutas da imagem original
+                    overlap = False
+                    for k_box in kept_boxes:
+                        kx1, ky1, kx2, ky2, _ = k_box
+                        ix1 = max(px1, kx1)
+                        iy1 = max(py1, ky1)
+                        ix2 = min(px2, kx2)
+                        iy2 = min(py2, ky2)
+                        if ix2 > ix1 and iy2 > iy1:
+                            intersection = (ix2 - ix1) * (iy2 - iy1)
+                            area_p = (px2 - px1) * (py2 - py1)
+                            area_k = (kx2 - kx1) * (ky2 - ky1)
+                            min_area = min(area_p, area_k)
+                            if (intersection / float(max(1, min_area))) > 0.60:
+                                overlap = True
+                                break
+                    if not overlap:
+                        kept_boxes.append((px1, py1, px2, py2, float(p_box.conf[0])))
+                
+                for px1, py1, px2, py2, plate_conf in kept_boxes:
                     ax1 = vx1 + px1
                     ay1 = vy1 + py1
                     ax2 = vx1 + px2
                     ay2 = vy1 + py2
-                    
                     process_plate_box(ax1, ay1, ax2, ay2, plate_conf)
     else:
         # FALLBACK: Detecta placas na imagem completa caso nenhum veículo seja identificado
         print("[ALPR] Duas Etapas: Nenhum veículo detectado de forma clara. Executando fallback na imagem inteira...")
         plate_results = plate_model(img, verbose=False)
         if plate_results and plate_results[0].boxes:
-            for p_box in plate_results[0].boxes:
+            sorted_boxes = sorted(plate_results[0].boxes, key=lambda b: float(b.conf[0]), reverse=True)
+            kept_boxes = []
+            for p_box in sorted_boxes:
                 x1, y1, x2, y2 = p_box.xyxy[0].cpu().numpy().astype(int)
-                plate_conf = float(p_box.conf[0])
+                overlap = False
+                for k_box in kept_boxes:
+                    kx1, ky1, kx2, ky2, _ = k_box
+                    ix1 = max(x1, kx1)
+                    iy1 = max(y1, ky1)
+                    ix2 = min(x2, kx2)
+                    iy2 = min(y2, ky2)
+                    if ix2 > ix1 and iy2 > iy1:
+                        intersection = (ix2 - ix1) * (iy2 - iy1)
+                        area_p = (x2 - x1) * (y2 - y1)
+                        area_k = (kx2 - kx1) * (ky2 - ky1)
+                        min_area = min(area_p, area_k)
+                        if (intersection / float(max(1, min_area))) > 0.60:
+                            overlap = True
+                            break
+                if not overlap:
+                    kept_boxes.append((x1, y1, x2, y2, float(p_box.conf[0])))
+            
+            for x1, y1, x2, y2, plate_conf in kept_boxes:
                 process_plate_box(x1, y1, x2, y2, plate_conf)
                 
     return img_draw, crops, text_results

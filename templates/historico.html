@@ -242,27 +242,44 @@
     </style>
 </head>
 <body>
-    <div class="historico-container">
-        <!-- Navegação de Volta -->
-        <a href="/" class="back-nav">← Voltar para o Painel de Controle</a>
-
-        <!-- Header -->
-        <header class="app-header" style="padding: 20px 32px;">
-            <div class="logo-area">
-                <span class="pulse-dot" style="background-color: var(--accent-purple); box-shadow: 0 0 10px var(--accent-purple);"></span>
-                <h1>Cérebro ALPR <span>Histórico & Auditoria</span></h1>
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <span class="pulse-dot"></span>
+                <h2>Cérebro ALPR</h2>
             </div>
-            <div style="display: flex; gap: 12px; align-items: center;">
-                <a href="/config" class="status-badge" style="text-decoration: none; color: var(--text-primary); border-color: var(--accent-blue); transition: all 0.3s ease; box-shadow: 0 0 10px rgba(59, 130, 246, 0.1);" onmouseover="this.style.boxShadow='0 0 20px rgba(59, 130, 246, 0.35)'; this.style.borderColor='var(--accent-blue)';" onmouseout="this.style.boxShadow='0 0 10px rgba(59, 130, 246, 0.1)';">
-                    <span class="badge-dot" style="background: var(--accent-blue);"></span>
-                    <span class="badge-text" style="font-weight: 600;">Configurar Treino ⚙️</span>
+            
+            <nav class="sidebar-nav">
+                <a href="/" class="nav-item">
+                    <span class="nav-icon">🖥️</span>
+                    <span>Dashboard</span>
                 </a>
-                <div class="status-badge" style="border-color: var(--accent-purple);">
-                    <span class="badge-dot" style="background: var(--accent-purple);"></span>
+                <a href="/historico" class="nav-item active">
+                    <span class="nav-icon">🔍</span>
+                    <span>Auditar Placas</span>
+                </a>
+                <a href="/config" class="nav-item">
+                    <span class="nav-icon">⚙️</span>
+                    <span>Configurações</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="status-badge" style="border-color: var(--panel-border);">
+                    <span class="badge-dot" style="background: var(--accent-emerald);"></span>
                     <span class="badge-text" style="color: var(--text-secondary);">Active Learning Ativo</span>
                 </div>
             </div>
-        </header>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header Title -->
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;">
+                <h1 style="font-family: var(--font-heading); font-weight: 800; font-size: 32px; letter-spacing: -0.5px;">Histórico & Auditoria</h1>
+                <p style="color: var(--text-secondary); font-size: 15px;">Audite leituras realizadas pelo YOLO e EasyOCR, aprove ou corrija placas para retreino.</p>
+            </div>
 
         <!-- Grade de Estatísticas Rápidas -->
         <section class="stats-grid">
@@ -327,6 +344,7 @@
                 </table>
             </div>
         </section>
+        </main>
     </div>
 
     <script>
@@ -334,7 +352,14 @@
             const tableBody = document.getElementById("historico-table-body");
             const histFilter = document.getElementById("historico-filter");
             
-            async function loadHistory() {
+            async function loadHistory(isAutomatic = false) {
+                if (isAutomatic) {
+                    const isEditing = Array.from(document.querySelectorAll('input[id^="input-"]')).some(input => {
+                        const parent = input.closest('div');
+                        return parent && !parent.classList.contains('hidden');
+                    });
+                    if (isEditing) return;
+                }
                 try {
                     const res = await fetch("/api/history");
                     if (!res.ok) return;
@@ -504,8 +529,8 @@
             // Inicialização
             loadHistory();
             
-            // Recarrega estatísticas a cada 5 segundos
-            setInterval(loadHistory, 5000);
+            // Recarrega estatísticas a cada 5 segundos de forma automática (respeita edição ativa)
+            setInterval(() => loadHistory(true), 5000);
         });
     </script>
 </body>

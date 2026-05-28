@@ -105,9 +105,9 @@ Modelos expostos ao mundo real deterioram devido a fatores como poeira nas lente
 
 ---
 
-## 🎛️ Padrões de Entrada Multimodal (Fotos, Vídeos, Áudio & WebRTC)
+## 🎛️ Padrões de Entrada Multimodal (Fotos, Vídeos & WebRTC)
 
-O **Cérebro ALPR** unificou o playground de testes em um painel **Multimodal** único, suportando quatro padrões de entrada complementares para o operador:
+O **Cérebro ALPR** unificou o playground de testes em um painel **Multimodal** único, suportando três padrões de entrada complementares para o operador:
 
 1. **📸 Fotos (Imagens Estáticas):**
    * Processamento de arquivos estáticos de imagem (`.jpg`, `.png`, `.jpeg`).
@@ -115,10 +115,7 @@ O **Cérebro ALPR** unificou o playground de testes em um painel **Multimodal** 
 2. **🎥 Vídeos (.MP4 / Monitoramento CCTV):**
    * Upload de arquivos de vídeo contínuos de tráfego de rodovias.
    * O pipeline executa o rastreamento nativo de veículos (**ByteTrack**) associando IDs estáveis e aplicando persistência temporal para que a leitura da placa continue consistente mesmo sob movimento.
-3. **🎙️ Notas de Áudio (.MP3 / Voz Fonética):**
-   * Permite que operadores de tráfego, portarias ou motoristas ditem placas verbalmente.
-   * **Decodificador Acústico MLOps:** Converte a gravação de áudio em texto (Speech-to-Text) e realiza a tradução fonética inteligente usando termos militares da **OTAN** (como *"Alfa, Bravo, Charlie"*) e numeração cardinal (como *"um, dois, três, quatro"*) para deduzir e padronizar o código da placa em caixa alta (ex: `ABC1234`).
-4. **📡 Ingestão WebRTC (Câmera em Tempo Real):**
+3. **📡 Ingestão WebRTC (Câmera em Tempo Real):**
    * Abre a câmera/webcam do usuário através da API de mídia nativa do navegador (**MediaStream / WebRTC**).
    * Transmite frames base64 de vídeo em alta velocidade para o backend neural rodando na GPU (como a RTX 5090) e projeta as caixas anotadas dinamicamente na tela com latência de milissegundos.
 

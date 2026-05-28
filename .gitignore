@@ -25,6 +25,8 @@ static/uploads/*
 !static/uploads/.gitkeep
 static/output/*
 !static/output/.gitkeep
+ecosystem.config.js
+logs/
 
 # --- Bancos de Dados SQLite ---
 *.db
