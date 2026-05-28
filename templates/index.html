@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALPR Dashboard - Validação de Placas</title>
+    <!-- Google Fonts: Outfit e Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js para gráficos fluidos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <span class="pulse-dot"></span>
+                <h1>ALPR <span>Validation Suite</span></h1>
+            </div>
+            <div class="status-badge" id="training-status">
+                <span class="badge-dot"></span>
+                <span class="badge-text">Conectando...</span>
+            </div>
+        </header>
+
+        <!-- Main Content Layout -->
+        <main class="dashboard-grid">
+            
+            <!-- Painel de Métricas (Esquerda) -->
+            <section class="panel glassmorphism" id="metrics-panel">
+                <h2 class="panel-title">Métricas de Performance</h2>
+                <p class="panel-subtitle">Acompanhe a precisão de detecção (mAP50) e taxas de erro.</p>
+
+                <!-- Grid de Mini Cards -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <span class="metric-label">mAP50</span>
+                        <div class="metric-val" id="metric-map50">0.0000</div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">Precisão</span>
+                        <div class="metric-val" id="metric-precision">0.0000</div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">Recall</span>
+                        <div class="metric-val" id="metric-recall">0.0000</div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">Épocas Concluídas</span>
+                        <div class="metric-val" id="metric-epochs">0</div>
+                    </div>
+                </div>
+
+                <!-- Gráfico de Evolução -->
+                <div class="chart-container">
+                    <h3>Curva de Aprendizado (mAP50 & Perda)</h3>
+                    <canvas id="metricsChart"></canvas>
+                </div>
+
+                <!-- Monitor de Hardware (RTX 5090) -->
+                <div class="hardware-container">
+                    <h3 id="hw-gpu-name">Monitor de Hardware (RTX 5090)</h3>
+                    <div class="hardware-stats">
+                        <div class="hw-item">
+                            <div class="hw-meta">
+                                <span class="hw-label">Uso da GPU</span>
+                                <span class="hw-val" id="hw-gpu-val">0%</span>
+                            </div>
+                            <div class="hw-bar-bg"><div class="hw-bar-fill" id="hw-gpu-fill" style="width: 0%"></div></div>
+                        </div>
+                        <div class="hw-item">
+                            <div class="hw-meta">
+                                <span class="hw-label">VRAM Utilizada</span>
+                                <span class="hw-val" id="hw-vram-val">0 / 32 GB</span>
+                            </div>
+                            <div class="hw-bar-bg"><div class="hw-bar-fill violet" id="hw-vram-fill" style="width: 0%"></div></div>
+                        </div>
+                        <div class="hw-item-grid">
+                            <div class="hw-sub-item">
+                                <span class="hw-sub-label">Temp. GPU</span>
+                                <span class="hw-sub-val" id="hw-temp-val">0°C</span>
+                            </div>
+                            <div class="hw-sub-item">
+                                <span class="hw-sub-label">Uso de CPU</span>
+                                <span class="hw-sub-val" id="hw-cpu-val">0%</span>
+                            </div>
+                            <div class="hw-sub-item">
+                                <span class="hw-sub-label">RAM Sistema</span>
+                                <span class="hw-sub-val" id="hw-ram-val">0 GB</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Painel de Testes (Direita) -->
+            <section class="panel glassmorphism" id="playground-panel">
+                <h2 class="panel-title">Validador em Tempo Real</h2>
+                <p class="panel-subtitle">Envie uma foto de veículo para testar o detector YOLO e o extrator OCR.</p>
+
+                <!-- Dropzone de Upload -->
+                <div class="upload-zone" id="drop-zone">
+                    <input type="file" id="file-input" accept="image/*" hidden>
+                    <div class="upload-icon">📸</div>
+                    <p class="upload-prompt">Arraste uma imagem ou clique para selecionar</p>
+                    <p class="upload-sub">Suporta PNG, JPG, JPEG</p>
+                </div>
+
+                <!-- Painel de Resultados Interativos -->
+                <div class="results-viewer hidden" id="results-viewer">
+                    <div class="comparison-grid">
+                        <div class="view-box">
+                            <h4>Entrada Original</h4>
+                            <div class="img-frame">
+                                <img id="original-preview" src="#" alt="Original">
+                            </div>
+                        </div>
+                        <div class="view-box">
+                            <h4>Resultado da Detecção</h4>
+                            <div class="img-frame highlighted">
+                                <img id="result-preview" src="#" alt="Resultado">
+                                <div class="loader-overlay hidden" id="prediction-loader">
+                                    <div class="spinner"></div>
+                                    <span>Rodando YOLO + EasyOCR...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Crops e Leituras OCR -->
+                    <div class="ocr-section">
+                        <h3>Placas Identificadas</h3>
+                        <div class="plates-container" id="plates-container">
+                            <!-- Inserido dinamicamente via JS -->
+                        </div>
+                    </div>
+
+                    <button class="btn btn-reset" id="btn-reset">Testar Outra Imagem</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+    
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

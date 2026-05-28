@@ -1,0 +1,31 @@
+# --- Configurações de Ambiente e Credenciais ---
+.env
+
+# --- Agentes, IDEs e IA ---
+.gemini/
+.antigravity*
+.vscode/
+.idea/
+
+# --- Python e Ambientes Virtuais ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# --- Datasets e Dados de Treino ---
+data/
+output/
+
+# --- Pesos e Checkpoints dos Modelos ---
+models/runs/
+models/production/
+runs/
+*.pt
+*.onnx
+*.engine
+

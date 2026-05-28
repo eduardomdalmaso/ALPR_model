@@ -1,0 +1,24 @@
+# Dependências do projeto ALPR (Detecção de Placas + OCR)
+# Ambiente Conda: ALPR (Python 3.11)
+
+# Core de Visão Computacional
+ultralytics>=8.1.0        # YOLOv8 / YOLOv11 para detecção de objetos
+opencv-python>=4.8.0      # Processamento de imagem e manipulação de arrays
+
+# Reconhecimento Óptico de Caracteres (OCR)
+easyocr>=1.7.1            # OCR robusto baseado em PyTorch para leitura das placas
+
+# Gerenciamento de Datasets
+kaggle>=1.6.0             # Integração para download automático de datasets do Kaggle
+pyyaml>=6.0.1             # Leitura e gravação de arquivos de configuração do dataset YOLO (.yaml)
+
+# Utilitários de Análise e Visualização
+matplotlib>=3.8.0         # Plotagem de métricas de treino e visualização de detecções
+pandas>=2.1.0             # Manipulação e análise estruturada de metadados
+ipykernel>=6.25.0         # Suporte a Jupyter Notebooks no VS Code/Conda
+python-dotenv>=1.0.0      # Carregamento de variáveis de ambiente do arquivo .env
+Flask>=3.0.0              # Servidor web leve para o dashboard de validação
+psutil>=5.9.0             # Monitoramento de uso de CPU e RAM no painel de hardware
+
+
+
